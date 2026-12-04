@@ -14,14 +14,19 @@ import androidx.annotation.Nullable;
 /**
  * Пассивный профилировщик сети Litegram.
  *
- * <p>Ничего не отправляет и не тратит трафик: раз в две секунды читает счётчики
- * Android {@link android.net.TrafficStats} для своего uid и подсказку ОС о полосе
- * канала ({@link NetworkCapabilities#getLinkDownstreamBandwidthKbps()}). Из дельты
- * байт получается сглаженная скорость (EWMA), а тип сети и признак «лимитный»
- * берутся из {@link ConnectivityManager}.
+ * <p>Ничего не отправляет и не тратит трафик. Источников два:
+ * <ul>
+ *   <li>счётчики {@link android.net.TrafficStats} по своему uid, опрашиваемые раз
+ *       в полсекунды — дают «среднюю» скорость приложения;</li>
+ *   <li>{@link #noteTransfer(long, long)} — фактический размер ответа и время его
+ *       получения из {@code ConnectionsManager}; это честная скорость конкретной
+ *       передачи, без простоя между запросами.</li>
+ * </ul>
  *
- * <p>Скорость нужна только для выбора режима ({@link TrafficPolicy}) и для
- * индикатора в настройках — никаких решений по одному замеру не принимается.
+ * <p>Для индикатора и выбора режима берётся пик за последние несколько секунд:
+ * именно он показывает, с какой скоростью реально качаются данные. Пропускную
+ * способность канала (как у speedtest) приложение не измеряет и не должно —
+ * для этого нужен отдельный тест, который тратит трафик.
  */
 public final class NetworkProfiler {
 
@@ -29,8 +34,10 @@ public final class NetworkProfiler {
         void onNetworkSample(NetworkProfiler profiler);
     }
 
-    private static final long SAMPLE_INTERVAL_MS = 2000L;
+    private static final long SAMPLE_INTERVAL_MS = 500L;
     private static final double EWMA_ALPHA = 0.35;
+    /** Пик держится столько, потом гаснет — иначе одно удачное скачивание висело бы вечно. */
+    private static final long PEAK_HOLD_MS = 5000L;
     /** Если трафика не было дольше этого времени, показываем «сейчас 0». */
     private static final long IDLE_TIMEOUT_MS = 8000L;
 
@@ -60,8 +67,10 @@ public final class NetworkProfiler {
     private long sessionRx;
     private long sessionTx;
 
-    private double speedBps;
-    private long speedUpdatedAt;
+    private double averageBps;
+    private long averageUpdatedAt;
+    private double peakBps;
+    private long peakAt;
 
     private int linkDownKbps;
     private boolean metered = true;
@@ -85,8 +94,10 @@ public final class NetworkProfiler {
         running = true;
         sessionRx = 0;
         sessionTx = 0;
-        speedBps = 0;
-        speedUpdatedAt = 0;
+        averageBps = 0;
+        averageUpdatedAt = 0;
+        peakBps = 0;
+        peakAt = 0;
         lastRx = -1;
         lastTx = -1;
         readNetworkHint();
@@ -102,12 +113,27 @@ public final class NetworkProfiler {
         return running;
     }
 
-    /** Сглаженная скорость в байтах/с; 0, если трафика давно не было. */
+    /**
+     * Скорость для индикатора и выбора режима: пик за последние 5 секунд,
+     * иначе сглаженное среднее. 0 — трафика давно не было.
+     */
     public double getSpeedBps() {
-        if (SystemClock.elapsedRealtime() - speedUpdatedAt > IDLE_TIMEOUT_MS) {
+        long now = SystemClock.elapsedRealtime();
+        if (now - peakAt <= PEAK_HOLD_MS) {
+            return peakBps;
+        }
+        if (now - averageUpdatedAt > IDLE_TIMEOUT_MS) {
             return 0;
         }
-        return speedBps;
+        return averageBps;
+    }
+
+    /** Сглаженная скорость приложения (включая простой между запросами). */
+    public double getAverageBps() {
+        if (SystemClock.elapsedRealtime() - averageUpdatedAt > IDLE_TIMEOUT_MS) {
+            return 0;
+        }
+        return averageBps;
     }
 
     public long getSessionRxBytes() {
@@ -135,6 +161,24 @@ public final class NetworkProfiler {
         return networkName;
     }
 
+    /**
+     * Учесть реальную передачу: {@code bytes} байт за {@code millis} миллисекунд.
+     * Вызывается из {@code ConnectionsManager} на каждый ответ с телом.
+     */
+    public void noteTransfer(long bytes, long millis) {
+        if (bytes <= 0 || millis <= 0) {
+            return;
+        }
+        double bps = bytes * 1000.0 / millis;
+        long now = SystemClock.elapsedRealtime();
+        synchronized (this) {
+            if (bps >= peakBps || now - peakAt > PEAK_HOLD_MS) {
+                peakBps = bps;
+                peakAt = now;
+            }
+        }
+    }
+
     private void sample() {
         if (!running) {
             return;
@@ -154,10 +198,16 @@ public final class NetworkProfiler {
                 if (dt > 0) {
                     double instant = (dRx + dTx) * 1000.0 / dt;
                     if (instant > 0) {
-                        speedBps = speedBps <= 0
+                        averageBps = averageBps <= 0
                                 ? instant
-                                : speedBps + EWMA_ALPHA * (instant - speedBps);
-                        speedUpdatedAt = now;
+                                : averageBps + EWMA_ALPHA * (instant - averageBps);
+                        averageUpdatedAt = now;
+                    }
+                    synchronized (this) {
+                        if (instant >= peakBps || now - peakAt > PEAK_HOLD_MS) {
+                            peakBps = instant;
+                            peakAt = now;
+                        }
                     }
                 }
             }

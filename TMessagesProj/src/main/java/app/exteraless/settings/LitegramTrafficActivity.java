@@ -36,6 +36,7 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
     private int modeRow;
     private int autoRow;
     private int speedRow;
+    private int averageRow;
     private int networkRow;
     private int linkHintRow;
     private int sessionRow;
@@ -82,6 +83,7 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
         modeRow = addRow("litegramTrafficMode");
         autoRow = addRow("litegramTrafficAuto");
         speedRow = addRow("litegramTrafficSpeed");
+        averageRow = addRow("litegramTrafficAverage");
         networkRow = addRow("litegramTrafficNetwork");
         linkHintRow = addRow("litegramTrafficLinkHint");
         sessionRow = addRow("litegramTrafficSession");
@@ -220,6 +222,9 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
                     } else if (position == speedRow) {
                         cell.setTextAndValue(getString(R.string.LitegramTrafficSpeed),
                                 bytes((long) profiler.getSpeedBps()) + "/s", true);
+                    } else if (position == averageRow) {
+                        cell.setTextAndValue(getString(R.string.LitegramTrafficAverage),
+                                bytes((long) profiler.getAverageBps()) + "/s", true);
                     } else if (position == networkRow) {
                         String name = profiler.getNetworkName();
                         if (name.isEmpty()) {

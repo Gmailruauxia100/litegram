@@ -41,6 +41,7 @@ import org.telegram.messenger.CaptchaController;
 import org.telegram.messenger.EmuDetector;
 import org.telegram.messenger.FileLoadOperation;
 import org.telegram.messenger.FileLoader;
+import org.telegram.messenger.NetworkProfiler;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.FileUploadOperation;
 import org.telegram.messenger.KeepAliveJob;
@@ -484,10 +485,7 @@ public class ConnectionsManager extends BaseController {
             normalizedObject.serializeToStream(buffer);
             normalizedObject.freeResources();
 
-            long startRequestTime = 0;
-            if (BuildVars.DEBUG_PRIVATE_VERSION && BuildVars.LOGS_ENABLED || (connectionType & ConnectionTypeDownload) != 0) {
-                startRequestTime = System.currentTimeMillis();
-            }
+            long startRequestTime = System.currentTimeMillis();
             long finalStartRequestTime = startRequestTime;
             listen(requestToken, (response, errorCode, errorText, networkType, timestamp, requestMsgId, dcId) -> {
                 try {
@@ -518,6 +516,17 @@ public class ConnectionsManager extends BaseController {
                         }
                         if (NaConfig.INSTANCE.getShowRPCError().Bool()) {
                             ErrorDatabase.showErrorToast(normalizedObject, errorText);
+                        }
+                    }
+                    // Litegram: реальная скорость передачи для пассивного метра.
+                    // Мелкие ответы не учитываем — у них время почти целиком RTT.
+                    if (responseSize >= 8192 && finalStartRequestTime > 0) {
+                        long elapsed = System.currentTimeMillis() - finalStartRequestTime;
+                        if (elapsed > 0) {
+                            long ping = native_getCurrentPingTime(currentAccount);
+                            long transferTime = ping > 0 ? elapsed - ping : elapsed;
+                            NetworkProfiler.getInstance().noteTransfer(responseSize,
+                                    transferTime > 0 ? transferTime : elapsed);
                         }
                     }
                     if ((connectionType & ConnectionTypeDownload) != 0 && VideoPlayer.activePlayers.isEmpty()) {
