@@ -28,3 +28,6 @@ TMessagesProj/release.keystore
 TMessagesProj/release/
 tests/local/
 
+
+# локальные секреты
+.secrets/
