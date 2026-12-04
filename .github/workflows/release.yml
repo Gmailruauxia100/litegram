@@ -123,11 +123,12 @@ jobs:
           echo "CI_COMMITS_FILE=$CHANGELOG_FILE" >> "$GITHUB_ENV"
       - name: Publish GitHub pre-release
         if: ${{ github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.publish) && !contains(github.event.head_commit.message, '[skip publish]') }}
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           SHORT=$(echo "$GITHUB_SHA" | cut -c1-7)
-          TAG="ci-$SHORT"
+          TAG="ci-$SHORT-$GITHUB_RUN_NUMBER"
           NOTES_FILE="$RUNNER_TEMP/ci-notes.txt"
           if [ -n "$CI_COMMITS_FILE" ] && [ -s "$CI_COMMITS_FILE" ]; then
             sed 's/^/• /' "$CI_COMMITS_FILE" > "$NOTES_FILE"
@@ -136,7 +137,7 @@ jobs:
           fi
           gh release create "$TAG" TMessagesProj/build/outputs/apk/release/*.apk \
             --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "exteraless CI $SHORT" --notes-file "$NOTES_FILE"
+            --title "litegram CI $SHORT" --notes-file "$NOTES_FILE"
           gh release list --limit 100 --json tagName,isPrerelease,createdAt \
             -q '[.[] | select(.isPrerelease and (.tagName | startswith("ci-")))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
             while read -r old; do
