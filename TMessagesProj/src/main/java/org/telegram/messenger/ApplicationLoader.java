@@ -372,6 +372,14 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
         }
         installCrashReportFilter();
 
+        // Пассивный метр трафика Litegram: ничего не отправляет, только читает
+        // системные счётчики и подсказку ОС о полосе канала.
+        try {
+            TrafficPolicy.getInstance().init();
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+
         // AndroidUtilities must be initialized before FileLog
         final String helloWorld = AndroidUtilities.getHelloWorld();
 

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="LitegramTrafficTitle">Трафик и режим</string>
+    <string name="LitegramTrafficHeader">Трафик</string>
+    <string name="LitegramTrafficMode">Режим</string>
+    <string name="LitegramTrafficModeDialog">Режим трафика</string>
+    <string name="LitegramTrafficModeAuto">Авто по скорости</string>
+    <string name="LitegramTrafficAuto">Автоматический режим</string>
+    <string name="LitegramTrafficSpeed">Скорость</string>
+    <string name="LitegramTrafficNetwork">Сеть</string>
+    <string name="LitegramTrafficLinkHint">Полоса по данным ОС</string>
+    <string name="LitegramTrafficSession">За сессию</string>
+    <string name="LitegramTrafficTotal">Всего</string>
+    <string name="LitegramTrafficMetered">лимитная</string>
+    <string name="LitegramTrafficUnmetered">безлимитная</string>
+    <string name="LitegramTrafficInfo">Скорость считается пассивно по системным счётчикам трафика: Litegram ничего не отправляет ради замера. Режим переключается автоматически только после двух совпавших замеров, с гистерезисом ±20% и не чаще раза в 10 секунд. Full — всё как обычно. Eco — без автоплея и предзагрузки. Lite — ленивая синхронизация, меньше диалогов и истории. Send-only — только исходящие, синхронизация по запросу.</string>
+    <string name="LitegramTrafficModeManual">Вручную</string>
+</resources>

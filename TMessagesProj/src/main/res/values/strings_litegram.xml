@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="LitegramTrafficTitle">Traffic &amp; mode</string>
+    <string name="LitegramTrafficHeader">Traffic</string>
+    <string name="LitegramTrafficMode">Mode</string>
+    <string name="LitegramTrafficModeDialog">Traffic mode</string>
+    <string name="LitegramTrafficModeAuto">Auto by speed</string>
+    <string name="LitegramTrafficAuto">Automatic mode</string>
+    <string name="LitegramTrafficSpeed">Speed</string>
+    <string name="LitegramTrafficNetwork">Network</string>
+    <string name="LitegramTrafficLinkHint">OS bandwidth hint</string>
+    <string name="LitegramTrafficSession">This session</string>
+    <string name="LitegramTrafficTotal">All time</string>
+    <string name="LitegramTrafficMetered">metered</string>
+    <string name="LitegramTrafficUnmetered">unmetered</string>
+    <string name="LitegramTrafficInfo">The speed is measured passively from the system traffic counters: Litegram sends nothing to measure it. The mode is switched automatically only after two matching measurements, with a ±20% hysteresis, and never more than once every 10 seconds. Full: everything as usual. Eco: no autoplay or prefetch. Lite: lazy sync, smaller dialog and history pages. Send-only: outgoing messages only, sync on demand.</string>
+    <string name="LitegramTrafficModeManual">Manual</string>
+</resources>
