@@ -15,7 +15,7 @@
 
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "assets" / "litegram_icon_source.png"
@@ -78,10 +78,14 @@ def adaptive_background(src: Image.Image, size: int) -> Image.Image:
 
 
 def monochrome(src: Image.Image, size: int) -> Image.Image:
-    """Белый силуэт: альфа из яркости, фон (тёмный) отсекается."""
+    """Белый силуэт центрального самолётика без звёзд на фоне."""
     art_size = max(1, int(round(size * MONO_SCALE)))
     lum = fit(src.convert("L"), art_size)
     alpha = lum.point(lambda v: max(0, min(255, (v - 84) * 16)))
+    silhouette = alpha.point(lambda v: 255 if v else 0)
+    ImageDraw.floodfill(silhouette, (art_size // 2, art_size // 2), 128)
+    silhouette = silhouette.point(lambda v: 255 if v == 128 else 0)
+    alpha = ImageChops.multiply(alpha, silhouette)
     out = Image.new("RGBA", (size, size), (255, 255, 255, 0))
     layer = Image.new("L", (size, size), 0)
     layer.paste(alpha, ((size - art_size) // 2, (size - art_size) // 2))
