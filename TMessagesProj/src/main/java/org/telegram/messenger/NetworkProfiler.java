@@ -20,6 +20,7 @@ public final class NetworkProfiler {
         void onNetworkSample(NetworkProfiler profiler);
     }
 
+    public static final int MIN_DOWNLOAD_SAMPLE_BYTES = 128 * 1024;
     private static final long SAMPLE_INTERVAL_MS = 500L;
     private static final double EWMA_ALPHA = 0.35;
 
@@ -54,10 +55,10 @@ public final class NetworkProfiler {
 
     public record Observation(double value) {}
     public record Observations(int generation, Observation transfer, Observation previousTransfer,
-                               Observation latency, Observation previousLatency) {}
+                               Observation latency) {}
 
     private Network network;
-    private volatile Observations observations = new Observations(0, null, null, null, null);
+    private volatile Observations observations = new Observations(0, null, null, null);
 
     private int linkDownKbps;
     private boolean metered = true;
@@ -136,22 +137,24 @@ public final class NetworkProfiler {
     }
 
     public synchronized void resetConnectionMeasurements() {
-        observations = new Observations(observations.generation() + 1, null, null, null, null);
+        observations = new Observations(observations.generation() + 1, null, null, null);
     }
 
-    /** Records one successful RPC. A small RPC estimates latency; a large response estimates throughput. */
-    public synchronized void noteResponse(int generation, boolean smallRpc, int bytes, long elapsedMs, int pingMs) {
+    public synchronized void noteRequestLatency(int generation, long elapsedMs) {
         Observations previous = observations;
-        if (generation != previous.generation() || elapsedMs <= 0) {
-            return;
-        }
-        long transferMs = elapsedMs - Math.max(0, pingMs);
-        if (bytes >= 16 * 1024 && transferMs >= 40) {
-            observations = new Observations(generation, new Observation(bytes * 8.0 / transferMs), previous.transfer(),
-                    previous.latency(), previous.previousLatency());
-        } else if (smallRpc && bytes <= 2048) {
+        if (generation == previous.generation() && elapsedMs > 0) {
             observations = new Observations(generation, previous.transfer(), previous.previousTransfer(),
-                    new Observation(elapsedMs), previous.latency());
+                    new Observation(elapsedMs));
+        }
+    }
+
+    /** Use file data only, timed from the native send callback. Small replies mostly measure latency. */
+    public synchronized void noteDownload(int generation, int bytes, long elapsedMs, int pingMs) {
+        Observations previous = observations;
+        if (generation == previous.generation() && bytes >= MIN_DOWNLOAD_SAMPLE_BYTES && elapsedMs > 0) {
+            long transferMs = Math.max(1, elapsedMs - Math.max(0, pingMs));
+            observations = new Observations(generation, new Observation(bytes * 8.0 / transferMs),
+                    previous.transfer(), previous.latency());
         }
     }
 

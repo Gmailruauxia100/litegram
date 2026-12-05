@@ -85,6 +85,7 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import javax.net.ssl.SSLException;
 
@@ -490,9 +491,20 @@ public class ConnectionsManager extends BaseController {
             NetworkProfiler profiler = NetworkProfiler.getInstance();
             int networkGeneration = profiler.getObservations().generation();
             boolean smallRpc = connectionType == ConnectionTypeGeneric && buffer.position() <= 2048;
+            boolean fileDownload = (connectionType & 0xffff) == ConnectionTypeDownload
+                    && (normalizedObject instanceof TLRPC.TL_upload_getFile
+                    || normalizedObject instanceof TLRPC.TL_upload_getWebFile
+                    || normalizedObject instanceof TLRPC.TL_upload_getCdnFile);
+            AtomicLong downloadSentAt = fileDownload ? new AtomicLong(-1) : null;
+            WriteToSocketDelegate writeCallback = fileDownload ? () -> {
+                downloadSentAt.set(SystemClock.elapsedRealtime());
+                if (onWriteToSocket != null) {
+                    onWriteToSocket.run();
+                }
+            } : onWriteToSocket;
             listen(requestToken, (response, errorCode, errorText, networkType, timestamp, requestMsgId, dcId) -> {
                 try {
-                    long responseTime = SystemClock.elapsedRealtime() - requestStartedAt;
+                    long responseReceivedAt = SystemClock.elapsedRealtime();
                     TLObject resp = null;
                     TLRPC.TL_error error = null;
                     int responseSize = 0;
@@ -522,9 +534,15 @@ public class ConnectionsManager extends BaseController {
                             ErrorDatabase.showErrorToast(normalizedObject, errorText);
                         }
                     }
-                    if (resp != null && (smallRpc || responseSize >= 16 * 1024)) {
-                        int ping = responseSize >= 16 * 1024 ? native_getCurrentPingTime(currentAccount) : 0;
-                        profiler.noteResponse(networkGeneration, smallRpc, responseSize, responseTime, ping);
+                    if (resp != null && smallRpc && responseSize <= 2048) {
+                        profiler.noteRequestLatency(networkGeneration, responseReceivedAt - requestStartedAt);
+                    }
+                    if (resp != null && downloadSentAt != null && responseSize >= NetworkProfiler.MIN_DOWNLOAD_SAMPLE_BYTES) {
+                        long sentAt = downloadSentAt.get();
+                        if (sentAt >= 0) {
+                            profiler.noteDownload(networkGeneration, responseSize, responseReceivedAt - sentAt,
+                                    native_getCurrentPingTime(currentAccount));
+                        }
                     }
                     if ((connectionType & ConnectionTypeDownload) != 0 && VideoPlayer.activePlayers.isEmpty()) {
                         long ping_time = native_getCurrentPingTime(currentAccount);
@@ -593,7 +611,7 @@ public class ConnectionsManager extends BaseController {
                 } catch (Exception e) {
                     FileLog.e(e);
                 }
-            }, onQuickAck, onWriteToSocket);
+            }, onQuickAck, writeCallback);
             int downloadSize = 0;
             // Only FileLoadOperation opts in. Live call segments retain their existing scheduling.
             if ((flags & RequestFlagDownloadByteBudget) != 0 && (connectionType & 0xffff) == ConnectionTypeDownload) {
