@@ -13,7 +13,7 @@
     <string name="LitegramTrafficSpeed">Current traffic rate</string>
     <string name="LitegramTrafficAverage">Average traffic rate</string>
     <string name="LitegramTrafficSpeedTab">Speed</string>
-    <string name="LitegramTrafficLatency">Request latency</string>
+    <string name="LitegramTrafficLatency">Telegram ping</string>
     <string name="LitegramTrafficMs">%1$d ms</string>
     <string name="LitegramTrafficKbps">%1$d kbps</string>
 </resources>

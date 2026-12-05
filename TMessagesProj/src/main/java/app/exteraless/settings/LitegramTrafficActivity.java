@@ -283,7 +283,7 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
                 value = speed(profiler.getAverageBps());
             } else if (position == latencyRow) {
                 label = R.string.LitegramTrafficLatency;
-                var sample = profiler.getObservations().latency();
+                var sample = profiler.getObservations().ping();
                 value = sample == null ? "—" : formatString(
                         R.string.LitegramTrafficMs, Math.round(sample.value()));
             } else if (position == networkRow) {

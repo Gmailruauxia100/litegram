@@ -13,7 +13,7 @@
     <string name="LitegramTrafficSpeed">Текущая скорость</string>
     <string name="LitegramTrafficAverage">Средняя скорость</string>
     <string name="LitegramTrafficSpeedTab">Скорость</string>
-    <string name="LitegramTrafficLatency">Задержка запроса</string>
+    <string name="LitegramTrafficLatency">Пинг Telegram</string>
     <string name="LitegramTrafficMs">%1$d мс</string>
     <string name="LitegramTrafficKbps">%1$d кбит/с</string>
 </resources>

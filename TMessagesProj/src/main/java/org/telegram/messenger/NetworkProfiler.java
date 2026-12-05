@@ -55,7 +55,7 @@ public final class NetworkProfiler {
 
     public record Observation(double value) {}
     public record Observations(int generation, Observation transfer, Observation previousTransfer,
-                               Observation latency) {}
+                               Observation ping) {}
 
     private Network network;
     private volatile Observations observations = new Observations(0, null, null, null);
@@ -140,12 +140,10 @@ public final class NetworkProfiler {
         observations = new Observations(observations.generation() + 1, null, null, null);
     }
 
-    public synchronized void noteRequestLatency(int generation, long elapsedMs) {
+    public synchronized void noteConnectionPing(int pingMs) {
         Observations previous = observations;
-        if (generation == previous.generation() && elapsedMs > 0) {
-            observations = new Observations(generation, previous.transfer(), previous.previousTransfer(),
-                    new Observation(elapsedMs));
-        }
+        observations = new Observations(previous.generation(), previous.transfer(), previous.previousTransfer(),
+                new Observation(pingMs));
     }
 
     /** Use file data only, timed from the native send callback. Small replies mostly measure latency. */
@@ -154,7 +152,7 @@ public final class NetworkProfiler {
         if (generation == previous.generation() && bytes >= MIN_DOWNLOAD_SAMPLE_BYTES && elapsedMs > 0) {
             long transferMs = Math.max(1, elapsedMs - Math.max(0, pingMs));
             observations = new Observations(generation, new Observation(bytes * 8.0 / transferMs),
-                    previous.transfer(), previous.latency());
+                    previous.transfer(), previous.ping());
         }
     }
 

@@ -487,10 +487,8 @@ public class ConnectionsManager extends BaseController {
             normalizedObject.freeResources();
 
             long finalStartRequestTime = System.currentTimeMillis();
-            long requestStartedAt = SystemClock.elapsedRealtime();
             NetworkProfiler profiler = NetworkProfiler.getInstance();
             int networkGeneration = profiler.getObservations().generation();
-            boolean smallRpc = connectionType == ConnectionTypeGeneric && buffer.position() <= 2048;
             boolean fileDownload = (connectionType & 0xffff) == ConnectionTypeDownload
                     && (normalizedObject instanceof TLRPC.TL_upload_getFile
                     || normalizedObject instanceof TLRPC.TL_upload_getWebFile
@@ -504,7 +502,7 @@ public class ConnectionsManager extends BaseController {
             } : onWriteToSocket;
             listen(requestToken, (response, errorCode, errorText, networkType, timestamp, requestMsgId, dcId) -> {
                 try {
-                    long responseReceivedAt = SystemClock.elapsedRealtime();
+                    long responseReceivedAt = fileDownload ? SystemClock.elapsedRealtime() : 0;
                     TLObject resp = null;
                     TLRPC.TL_error error = null;
                     int responseSize = 0;
@@ -533,9 +531,6 @@ public class ConnectionsManager extends BaseController {
                         if (NaConfig.INSTANCE.getShowRPCError().Bool()) {
                             ErrorDatabase.showErrorToast(normalizedObject, errorText);
                         }
-                    }
-                    if (resp != null && smallRpc && responseSize <= 2048) {
-                        profiler.noteRequestLatency(networkGeneration, responseReceivedAt - requestStartedAt);
                     }
                     if (resp != null && downloadSentAt != null && responseSize >= NetworkProfiler.MIN_DOWNLOAD_SAMPLE_BYTES) {
                         long sentAt = downloadSentAt.get();
@@ -990,6 +985,22 @@ public class ConnectionsManager extends BaseController {
 
     public static void onSessionCreated(final int currentAccount) {
         Utilities.stageQueue.postRunnable(() -> AccountInstance.getInstance(currentAccount).getMessagesController().getDifference());
+    }
+
+    public static boolean isSelectedAccountConnecting() {
+        int account = UserConfig.selectedAccount;
+        ConnectionsManager manager = Instance[account];
+        if (manager == null || !manager.getUserConfig().isClientActivated()) {
+            return false;
+        }
+        int state = manager.connectionState;
+        return state == ConnectionStateConnecting || state == ConnectionStateConnectingToProxy;
+    }
+
+    public static void onConnectionPing(final int pingMs, final int currentAccount) {
+        if (currentAccount == UserConfig.selectedAccount) {
+            NetworkProfiler.getInstance().noteConnectionPing(pingMs);
+        }
     }
 
     public static void onConnectionStateChanged(final int state, final int currentAccount) {

@@ -1228,8 +1228,15 @@ void ConnectionsManager::processServerResponse(TLObject *message, int64_t messag
                     }
                 }
             } else if (response->ping_id == lastPingId) {
-                int32_t diff = (int32_t) (getCurrentTimeMonotonicMillis() / 1000) - pingTime;
-                currentPingTimeLive = ((getCurrentTimeMonotonicMillis() - pingTimeMs) + currentPingTimeLive) / 2;
+                const int64_t now = getCurrentTimeMonotonicMillis();
+                const int64_t roundTripMs = now - pingTimeMs;
+                int32_t diff = (int32_t) (now / 1000) - pingTime;
+                currentPingTimeLive = (roundTripMs + currentPingTimeLive) / 2;
+                if (delegate != nullptr && connection->getConnectionType() == ConnectionTypeGeneric
+                        && datacenter->getDatacenterId() == currentDatacenterId
+                        && roundTripMs > 0 && roundTripMs <= 60000) {
+                    delegate->onConnectionPing(static_cast<int32_t>(roundTripMs), instanceNum);
+                }
                 if (abs(diff) < 10) {
                     currentPingTime = (diff + currentPingTime) / 2;
                     if (messageId != 0) {

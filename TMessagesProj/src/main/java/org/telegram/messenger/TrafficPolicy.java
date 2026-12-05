@@ -2,6 +2,9 @@ package org.telegram.messenger;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.SystemClock;
+
+import org.telegram.tgnet.ConnectionsManager;
 
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -27,6 +30,8 @@ public final class TrafficPolicy {
 
     private static final String PREF_AUTO = "litegram_traffic_auto";
     private static final String PREF_MANUAL = "litegram_traffic_manual";
+    private static final long RECONNECT_LIMIT_MS = 8_000;
+    private static final long RECONNECT_RECOVERY_MS = 5_000;
 
     private static final TrafficPolicy INSTANCE = new TrafficPolicy();
 
@@ -36,6 +41,7 @@ public final class TrafficPolicy {
 
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Signal bandwidth = new Signal();
+    private final Signal ping = new Signal();
 
     private volatile Mode current = Mode.FULL;
     private Mode manual = Mode.FULL;
@@ -46,6 +52,9 @@ public final class TrafficPolicy {
     private int thresholdLiteKbps;
     private int generation = -1;
     private NetworkProfiler.Observation lastTransfer;
+    private NetworkProfiler.Observation lastPing;
+    private long connectingSince = -1;
+    private long reconnectGuardUntil;
 
     private TrafficPolicy() {
     }
@@ -85,7 +94,11 @@ public final class TrafficPolicy {
         if (generation != observations.generation()) {
             generation = observations.generation();
             bandwidth.reset();
+            ping.reset();
             lastTransfer = null;
+            lastPing = null;
+            connectingSince = -1;
+            reconnectGuardUntil = 0;
         }
         if (observations.transfer() != null && lastTransfer != observations.transfer()) {
             if (observations.previousTransfer() != null && lastTransfer != observations.previousTransfer()) {
@@ -94,8 +107,29 @@ public final class TrafficPolicy {
             lastTransfer = observations.transfer();
             observeBandwidth(lastTransfer);
         }
+        if (observations.ping() != null && observations.ping() != lastPing) {
+            lastPing = observations.ping();
+            double pingMs = lastPing.value();
+            if (pingMs >= (ping.mode == Mode.LITE ? 1_100 : 1_400)) {
+                ping.observe(Mode.LITE);
+            } else if (pingMs >= (ping.mode == Mode.FULL ? 700 : 500)) {
+                ping.observe(Mode.ECO);
+            } else {
+                ping.observe(Mode.FULL);
+            }
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (profiler.isConnected() && ConnectionsManager.isSelectedAccountConnecting()) {
+            if (connectingSince < 0) {
+                connectingSince = now;
+            } else if (now - connectingSince >= RECONNECT_LIMIT_MS) {
+                reconnectGuardUntil = now + RECONNECT_RECOVERY_MS;
+            }
+        } else {
+            connectingSince = -1;
+        }
         if (auto && profiler.isConnected()) {
-            setCurrent(bandwidth.mode);
+            setCurrent(automaticMode(now));
         }
     }
 
@@ -110,6 +144,11 @@ public final class TrafficPolicy {
         } else {
             bandwidth.observe(Mode.TEXT);
         }
+    }
+
+    private Mode automaticMode(long now) {
+        Mode connectionMode = now < reconnectGuardUntil ? Mode.LITE : ping.mode;
+        return connectionMode.ordinal() > bandwidth.mode.ordinal() ? connectionMode : bandwidth.mode;
     }
 
     private void setCurrent(Mode mode) {
@@ -143,7 +182,7 @@ public final class TrafficPolicy {
             manual = current;
         }
         saveSelection();
-        setCurrent(enabled ? bandwidth.mode : manual);
+        setCurrent(enabled ? automaticMode(SystemClock.elapsedRealtime()) : manual);
     }
 
     public synchronized void setManualMode(Mode mode) {
