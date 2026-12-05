@@ -48,16 +48,22 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
     private final Theme.ResourcesProvider resourcesProvider;
     private ArrayList<View> additionalContentViews;
     private final boolean isSubButton;
+    private final boolean tonal;
 
     public FragmentFloatingButton(@NonNull Context context, Theme.ResourcesProvider resourcesProvider) {
         this(context, resourcesProvider, false);
     }
 
     public FragmentFloatingButton(@NonNull Context context, Theme.ResourcesProvider resourcesProvider, boolean isSubButton) {
+        this(context, resourcesProvider, isSubButton, false);
+    }
+
+    public FragmentFloatingButton(@NonNull Context context, Theme.ResourcesProvider resourcesProvider, boolean isSubButton, boolean tonal) {
         super(context);
 
         this.resourcesProvider = resourcesProvider;
         this.isSubButton = isSubButton;
+        this.tonal = tonal;
 
         imageView = new RLottieImageView(context);
         imageView.setScaleType(ImageView.ScaleType.CENTER);
@@ -71,9 +77,8 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
 
         ScaleStateListAnimator.apply(this);
         if (!isSubButton) {
-            // exteraGram 12.9.0, FragmentFloatingButton.java:67 — squircle вместо круга.
             setOutlineProvider(app.exteraless.appearance.AppearanceConfig.squareFab()
-                    ? ViewOutlineProviderImpl.boundsWithPaddingRoundRect(0, dp(14))
+                    ? ViewOutlineProviderImpl.boundsWithPaddingRoundRect(0, dp(tonal ? 16 : 14))
                     : ViewOutlineProviderImpl.BOUNDS_OVAL);
             setTranslationZ(dpf2(0.5f));
         }
@@ -193,15 +198,21 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                 setBackground(themedBackground = Theme.createInsetRoundRectDrawable(themedBackgroundPressedColor = pressedColor, rad, dp(6)));
             }
         } else {
-            final int iconColor = Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider);
+            final int iconColor = tonal
+                    ? app.exteraless.appearance.MaterialYouColors.onPrimaryContainer(resourcesProvider)
+                    : Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider);
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
                 themedIconColorSet = true;
                 imageView.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN);
             }
-            progressView.setProgressColor(Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider));
-            final int color = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
-            final int pressedColor = Theme.getColor(Theme.key_featuredStickers_addButtonPressed, resourcesProvider);
+            progressView.setProgressColor(iconColor);
+            final int color = tonal
+                    ? app.exteraless.appearance.MaterialYouColors.primaryContainer(resourcesProvider)
+                    : Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
+            final int pressedColor = tonal
+                    ? Theme.multAlpha(iconColor, 0.12f)
+                    : Theme.getColor(Theme.key_featuredStickers_addButtonPressed, resourcesProvider);
             if (recolorBackground) {
                 if (color != themedBackgroundColor || pressedColor != themedBackgroundPressedColor) {
                     themedBackgroundColor = color;
@@ -213,7 +224,10 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             } else {
                 themedBackgroundColor = color;
                 themedBackgroundPressedColor = pressedColor;
-                setBackground(themedBackground = app.exteraless.utils.UIUtil.createFabSelectorDrawable(48, color, pressedColor));
+                setBackground(themedBackground = tonal
+                        ? Theme.createSimpleSelectorRoundRectDrawable(dp(app.exteraless.appearance.AppearanceConfig.fabCornerRadius(56)),
+                                color, pressedColor, 0xFFFFFFFF)
+                        : app.exteraless.utils.UIUtil.createFabSelectorDrawable(48, color, pressedColor));
             }
         }
     }

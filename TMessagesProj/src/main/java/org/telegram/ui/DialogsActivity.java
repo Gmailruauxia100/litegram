@@ -4950,8 +4950,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         floatingButtonStories.setOnClickListener(v -> openStoriesRecorder());
         contentView.addView(floatingButtonStories, FragmentFloatingButton.createSubButtonLayoutParams());
 
-        floatingButton3 = new FragmentFloatingButton(context, resourceProvider);
-        contentView.addView(floatingButton3, FragmentFloatingButton.createDefaultLayoutParams());
+        boolean tonalFab = !onlySelect && initialDialogsType == DIALOGS_TYPE_DEFAULT
+                && app.exteraless.appearance.MainTabsUiHelper.isMaterial3NavigationBar();
+        floatingButton3 = new FragmentFloatingButton(context, resourceProvider, false, tonalFab);
+        contentView.addView(floatingButton3, tonalFab ? FragmentFloatingButton.createDefaultLayoutParamsBig()
+                : FragmentFloatingButton.createDefaultLayoutParams());
         floatingButton3.setOnClickListener(v -> {
             if (parentLayout != null && parentLayout.isInPreviewMode()) {
                 finishPreviewFragment();
@@ -9297,9 +9300,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             floatingButton3.setTranslationY(baseTranslationY);
         }
         if (floatingButtonStories != null) {
-            floatingButtonStories.setTranslationY(baseTranslationY - dp(52));
+            int composeHeight = floatingButton3 != null ? floatingButton3.getLayoutParams().height : dp(48);
+            float storiesTranslationY = baseTranslationY - composeHeight - dp(4);
+            floatingButtonStories.setTranslationY(storiesTranslationY);
             if (storyHint != null) {
-                storyHint.setTranslationY(baseTranslationY - dp(52));
+                storyHint.setTranslationY(storiesTranslationY);
             }
         }
     }

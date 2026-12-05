@@ -492,7 +492,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
             if (!isSectionContent(typeA) || !isSectionContent(typeB)) {
                 return false;
             }
-            if (app.exteraless.appearance.AppearanceConfig.separateHeaders()
+            if (app.exteraless.appearance.AppearanceConfig.sectionsSeparatedHeaders()
                     && (typeA == TYPE_HEADER || typeB == TYPE_HEADER)) {
                 return false;
             }
@@ -503,7 +503,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         protected boolean isSectionContent(int viewType) {
             // exteraGram: при вынесенных заголовках заголовок лежит на фоне окна,
             // а не в своей карточке — поэтому он вообще не участвует в секциях.
-            if (viewType == TYPE_HEADER && app.exteraless.appearance.AppearanceConfig.separateHeaders()) {
+            if (viewType == TYPE_HEADER && app.exteraless.appearance.AppearanceConfig.sectionsSeparatedHeaders()) {
                 return false;
             }
             switch (viewType) {
@@ -552,7 +552,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
                     // exteraGram: вынесенный заголовок лежит на фоне окна — без белой подложки
                     // и вне карточки. Группировку карточек делает RecyclerListView.setSections
                     // по предикату вью, поэтому исключаем заголовок именно тегом.
-                    if (app.exteraless.appearance.AppearanceConfig.separateHeaders()) {
+                    if (app.exteraless.appearance.AppearanceConfig.sectionsSeparatedHeaders()) {
                         headerCell.setTag(RecyclerListView.TAG_NOT_SECTION);
                         // Метрики сняты с 12.9.0 на устройстве (420 dpi): контейнер 114px,
                         // сверху 16, текст 90, снизу 8 до карточки; левый отступ 63px.

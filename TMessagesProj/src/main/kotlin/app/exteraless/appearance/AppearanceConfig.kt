@@ -177,7 +177,7 @@ object AppearanceConfig {
     /** Радиус карточек-секций, dp. Применяется ко всем спискам через RecyclerListView.setSections(). */
     @JvmField
     val sectionRadius =
-        addConfig("OEAppearanceSectionRadius", ConfigItem.configTypeInt, 20)
+        addConfig("OEAppearanceSectionRadius", ConfigItem.configTypeInt, 24)
 
     /** Отдельные заголовки секций. Только UI. */
     @JvmField
@@ -225,19 +225,19 @@ object AppearanceConfig {
     val newLoadingStyle =
         addConfig("OEAppearanceNewLoadingStyle", ConfigItem.configTypeBool, true)
 
-    /** M3-шапка чата. Дефолт false, как в exteraGram. */
+    /** M3-шапка чата. */
     @JvmField
     val newChatHeaderStyle =
-        addConfig("OEAppearanceNewChatHeaderStyle", ConfigItem.configTypeBool, false)
+        addConfig("OEAppearanceNewChatHeaderStyle", ConfigItem.configTypeBool, true)
 
-    /** M3-нижняя панель вкладок. Дефолт false, как в exteraGram. */
+    /** M3-нижняя панель вкладок. */
     @JvmField
     val newNavigationBarStyle =
-        addConfig("OEAppearanceNewNavigationBarStyle", ConfigItem.configTypeBool, false)
+        addConfig("OEAppearanceNewNavigationBarStyle", ConfigItem.configTypeBool, true)
 
     @JvmField
     val m3ListItems =
-        addConfig("OEAppearanceM3ListItems", ConfigItem.configTypeBool, false)
+        addConfig("OEAppearanceM3ListItems", ConfigItem.configTypeBool, true)
 
     @JvmStatic
     fun m3ListItems(): Boolean {
@@ -740,6 +740,12 @@ object AppearanceConfig {
                 } catch (e: Exception) {
                     FileLog.e(e)
                 }
+            }
+            if (iosChatHeader.Bool() && !preferences.contains(newChatHeaderStyle.key)) {
+                newChatHeaderStyle.value = false
+            }
+            if (iosNavigationBarStyle.Bool() && !preferences.contains(newNavigationBarStyle.key)) {
+                newNavigationBarStyle.value = false
             }
             configLoaded = true
         }

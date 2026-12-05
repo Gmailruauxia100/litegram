@@ -49,6 +49,7 @@ import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.MainTabsLayout;
 
 import app.exteraless.appearance.MainTabsUiHelper;
+import app.exteraless.appearance.MaterialYouColors;
 import app.exteraless.components.ChatActivityEnterViewStaticIconView;
 
 import me.vkryl.android.AnimatorUtils;
@@ -177,7 +178,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
             final float r;
             if (mainTabMaterial3) {
                 MainTabsUiHelper.setMainTabSelectedIndicatorBounds(tmpRectF, viewWidth, getHeight());
-                paintCounterBackground.setColor(MainTabsUiHelper.getMainTabSelectedIndicatorColor(colorSelected, alpha));
+                paintCounterBackground.setColor(MainTabsUiHelper.getMainTabSelectedIndicatorColor(resourcesProvider, alpha));
                 r = tmpRectF.height() / 2f;
             } else {
                 paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
@@ -304,7 +305,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     public void updateColors() {
         // every theme frame: applyColors allocates a color filter, so only when a color changed
         if (colorDefault != Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider) ||
-            colorSelected != Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider) ||
+            colorSelected != getSelectedIconColor() ||
             colorSelectedText != Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider)) {
             updateColorsLottie();
         }
@@ -317,9 +318,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         colors.add(Theme.key_glass_tabSelectedText);
     }
 
+    private int getSelectedIconColor() {
+        return mainTabMaterial3 ? MaterialYouColors.onSecondaryContainer(resourcesProvider)
+                : Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
+    }
+
     public void updateColorsLottie() {
         colorDefault = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
-        colorSelected = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
+        colorSelected = getSelectedIconColor();
         colorSelectedText = Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider);
         applyColors();
         invalidate();
@@ -472,15 +478,13 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         if (MainTabsUiHelper.isMaterial3NavigationBar()) {
             tab.applyMainTabsMaterial3();
         }
-        tab.colorDefault = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
-        tab.colorSelected = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
-        tab.colorSelectedText = Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider);
-        tab.applyColors();
+        tab.updateColorsLottie();
         return tab;
     }
 
     public static GlassTabView createAvatar(Context context, Theme.ResourcesProvider resourcesProvider, int currentAccount, @StringRes int stringRes) {
         GlassTabView tab = new GlassTabView(context);
+        tab.resourcesProvider = resourcesProvider;
         tab.textView.setText(LocaleController.getString(stringRes));
         tab.imageView.setVisibility(GONE);
 
@@ -496,10 +500,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         if (MainTabsUiHelper.isMaterial3NavigationBar()) {
             tab.applyMainTabsMaterial3();
         }
-        tab.colorDefault = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
-        tab.colorSelected = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
-        tab.colorSelectedText = Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider);
-        tab.applyColors();
+        tab.updateColorsLottie();
         return tab;
     }
 

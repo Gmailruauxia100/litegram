@@ -11,13 +11,14 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NetworkProfiler;
 import org.telegram.messenger.R;
 import org.telegram.messenger.StatsController;
@@ -30,11 +31,13 @@ import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 
+import app.exteraless.appearance.MaterialYouColors;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 
 public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements TrafficPolicy.Listener {
 
     private static final int TYPE_TABS = 100;
+    private static final int TYPE_SPEED = 101;
 
     private final TrafficPolicy policy = TrafficPolicy.getInstance();
     private final Handler tickerHandler = new Handler(Looper.getMainLooper());
@@ -198,7 +201,8 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
         return "↓ " + bytes(rx) + "   ↑ " + bytes(tx);
     }
 
-    private class TrafficTabs extends LinearLayout {
+    private class TrafficTabs extends FrameLayout {
+        private final LinearLayout segments;
         private final TextView modeTab;
         private final TextView speedTab;
 
@@ -206,6 +210,9 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
             super(context);
             setTag(RecyclerListView.TAG_NOT_SECTION);
             setPadding(dp(16), dp(8), dp(16), dp(8));
+            segments = new LinearLayout(context);
+            segments.setLayoutDirection(LocaleController.isRTL ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+            addView(segments, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             modeTab = addTab(R.string.LitegramTrafficMode, false);
             speedTab = addTab(R.string.LitegramTrafficSpeedTab, true);
         }
@@ -216,25 +223,71 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
             tab.setText(getString(title));
             tab.setTextSize(14);
             tab.setTypeface(AndroidUtilities.bold());
+            tab.setMinHeight(dp(46));
+            tab.setPadding(dp(8), dp(8), dp(8), dp(8));
             tab.setOnClickListener(v -> selectTab(speed));
-            addView(tab, LayoutHelper.createLinear(0, 48, 1f));
+            segments.addView(tab, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f));
             return tab;
         }
 
         void bind() {
-            style(modeTab, !showingSpeed);
-            style(speedTab, showingSpeed);
+            GradientDrawable outline = new GradientDrawable();
+            outline.setCornerRadius(dp(24));
+            outline.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            outline.setStroke(dp(1), MaterialYouColors.outline(getResourceProvider()));
+            segments.setBackground(outline);
+            segments.setPadding(dp(1), dp(1), dp(1), dp(1));
+            style(modeTab, !LocaleController.isRTL, !showingSpeed);
+            style(speedTab, LocaleController.isRTL, showingSpeed);
         }
 
-        private void style(TextView tab, boolean selected) {
-            int accent = getThemedColor(Theme.key_windowBackgroundWhiteBlueText);
-            GradientDrawable background = new GradientDrawable();
-            background.setCornerRadius(dp(24));
-            background.setColor(selected ? ColorUtils.setAlphaComponent(accent, 35)
-                    : getThemedColor(Theme.key_windowBackgroundWhite));
-            tab.setBackground(background);
-            tab.setTextColor(selected ? accent : getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        private void style(TextView tab, boolean roundLeft, boolean selected) {
+            Theme.ResourcesProvider provider = getResourceProvider();
+            int textColor = selected ? MaterialYouColors.onSecondaryContainer(provider)
+                    : getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
+            int fill = selected ? MaterialYouColors.secondaryContainer(provider) : 0;
+            int left = roundLeft ? dp(23) : 0;
+            int right = roundLeft ? 0 : dp(23);
+            tab.setBackground(Theme.createSimpleSelectorRoundRectDrawable(left, right, right, left,
+                    fill, Theme.multAlpha(textColor, 0.12f), 0xFFFFFFFF));
+            tab.setTextColor(textColor);
             tab.setSelected(selected);
+        }
+    }
+
+    private class TrafficSpeedCell extends FrameLayout {
+        private final LinearLayout panel;
+        private final TextView label;
+        private final TextView value;
+
+        TrafficSpeedCell(Context context) {
+            super(context);
+            setTag(RecyclerListView.TAG_NOT_SECTION);
+            setPadding(dp(16), dp(4), dp(16), dp(8));
+            panel = new LinearLayout(context);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            panel.setPadding(dp(20), dp(16), dp(20), dp(18));
+            addView(panel, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+            label = new TextView(context);
+            label.setText(getString(R.string.LitegramTrafficSpeed));
+            label.setTextSize(14);
+            label.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
+            panel.addView(label, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+            value = new TextView(context);
+            value.setTextSize(34);
+            value.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
+            panel.addView(value, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        }
+
+        void bind() {
+            Theme.ResourcesProvider provider = getResourceProvider();
+            panel.setBackground(Theme.createRoundRectDrawable(dp(24), MaterialYouColors.primaryContainer(provider)));
+            int textColor = MaterialYouColors.onPrimaryContainer(provider);
+            label.setTextColor(textColor);
+            value.setTextColor(textColor);
+            value.setText(speed(NetworkProfiler.getInstance().getSpeedBps()));
         }
     }
 
@@ -246,19 +299,25 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
 
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+            View view;
             if (viewType == TYPE_TABS) {
-                TrafficTabs tabs = new TrafficTabs(parent.getContext());
-                tabs.setLayoutParams(new RecyclerView.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                return new RecyclerListView.Holder(tabs);
+                view = new TrafficTabs(parent.getContext());
+            } else if (viewType == TYPE_SPEED) {
+                view = new TrafficSpeedCell(parent.getContext());
+            } else {
+                return super.onCreateViewHolder(parent, viewType);
             }
-            return super.onCreateViewHolder(parent, viewType);
+            view.setLayoutParams(new RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            return new RecyclerListView.Holder(view);
         }
 
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {
             if (position == tabsRow) {
                 ((TrafficTabs) holder.itemView).bind();
+            } else if (showingSpeed && position == speedRow) {
+                ((TrafficSpeedCell) holder.itemView).bind();
             } else if (position == autoRow) {
                 ((TextCheckCell) holder.itemView).setTextAndCheck(getString(R.string.LitegramTrafficAuto),
                         policy.isAutoEnabled(), false);
@@ -275,10 +334,7 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
             NetworkProfiler profiler = NetworkProfiler.getInstance();
             int label;
             String value;
-            if (position == speedRow) {
-                label = R.string.LitegramTrafficSpeed;
-                value = speed(profiler.getSpeedBps());
-            } else if (position == averageRow) {
+            if (position == averageRow) {
                 label = R.string.LitegramTrafficAverage;
                 value = speed(profiler.getAverageBps());
             } else if (position == latencyRow) {
@@ -322,6 +378,9 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
         public int getItemViewType(int position) {
             if (position == tabsRow) {
                 return TYPE_TABS;
+            }
+            if (showingSpeed && position == speedRow) {
+                return TYPE_SPEED;
             }
             return position == autoRow ? TYPE_CHECK : position == modeRow ? TYPE_TEXT : TYPE_SETTINGS;
         }

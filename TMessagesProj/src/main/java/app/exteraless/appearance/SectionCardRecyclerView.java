@@ -58,7 +58,7 @@ public class SectionCardRecyclerView extends BlurredRecyclerView {
      */
     @Override
     public void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {
-        if (!forceShadows || AppearanceConfig.sectionRadius() <= 0) {
+        if (!forceShadows || M3ListItems.enabled() || AppearanceConfig.sectionRadius() <= 0) {
             // Дефолт-safe: сток (тень по глобальному флагу; при радиусе 0 карточек фактически нет).
             super.drawBackgroundRect(canvas, rect, topRadius, bottomRadius, alpha);
             return;

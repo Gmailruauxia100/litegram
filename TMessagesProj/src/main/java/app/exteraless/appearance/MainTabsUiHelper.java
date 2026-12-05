@@ -161,8 +161,8 @@ public final class MainTabsUiHelper {
         rectF.set(x, y, w + x, h + y);
     }
 
-    public static int getMainTabSelectedIndicatorColor(int color, float factor) {
-        return Theme.multAlpha(color, factor * 0.125f);
+    public static int getMainTabSelectedIndicatorColor(Theme.ResourcesProvider resourcesProvider, float factor) {
+        return Theme.multAlpha(MaterialYouColors.secondaryContainer(resourcesProvider), factor);
     }
 
     public static float getMaterial3MainTabIconTopDp() {

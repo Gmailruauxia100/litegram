@@ -4275,6 +4275,8 @@ public class Theme {
                     editor.putString("lastDayTheme", applyingTheme.getKey());
                     editor.commit();
                 }
+            } else if (!themeConfig.contains("lastDayTheme")) {
+                applyingTheme = themesDict.get("Monet Light");
             }
 
             theme = preferences.getString("nighttheme", null);
@@ -4289,6 +4291,8 @@ public class Theme {
                 if (t != null) {
                     currentNightTheme = t;
                 }
+            } else if (applyingTheme != null && applyingTheme.isMonet()) {
+                currentNightTheme = themesDict.get("Monet Dark");
             }
 
             if (currentNightTheme != null && !themeConfig.contains("lastDarkTheme")) {
@@ -5966,7 +5970,7 @@ public class Theme {
                 if (!nightTheme && save) {
                     SharedPreferences preferences = MessagesController.getGlobalMainSettings();
                     SharedPreferences.Editor editor = preferences.edit();
-                    editor.remove("theme");
+                    editor.putString("theme", themeInfo.getKey());
                     editor.commit();
                 }
                 currentColorsNoAccent.clear();
@@ -6131,7 +6135,7 @@ public class Theme {
                 if (!nightTheme && save) {
                     SharedPreferences preferences = MessagesController.getGlobalMainSettings();
                     SharedPreferences.Editor editor = preferences.edit();
-                    editor.remove("theme");
+                    editor.putString("theme", themeInfo.getKey());
                     editor.apply();
                 }
                 currentColorsNoAccent.clear();

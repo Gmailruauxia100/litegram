@@ -408,7 +408,8 @@ public class MonetHelper {
         invalidateRoleTrust();
     }
 
-    private static Integer resolveToken(String token) {
+    /** Resolves a named palette token without parsing theme-file modifiers. */
+    public static Integer resolveToken(String token) {
         synchronized (tokenCache) {
             Integer cached = tokenCache.get(token);
             if (cached != null) {
