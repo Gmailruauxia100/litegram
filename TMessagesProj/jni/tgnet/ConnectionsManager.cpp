@@ -13,6 +13,7 @@
 #include <chrono>
 #include <algorithm>
 #include <fcntl.h>
+#include <iterator>
 #include <memory.h>
 #include <openssl/rand.h>
 #include <zlib.h>
@@ -2020,7 +2021,18 @@ void ConnectionsManager::sendRequest(TLObject *object, onCompleteFunc onComplete
             if (LOGS_ENABLED) DEBUG_D("can't do request without login %s, reschedule token %d", typeid(*object).name(), request->requestToken);
             waitingLoginRequests.push_back(std::unique_ptr<Request>(request));
         } else {
-            requestsQueue.push_back(std::unique_ptr<Request>(request));
+            auto position = requestsQueue.end();
+            if ((flags & RequestFlagPrioritizeText) != 0) {
+                // Move ahead of queued reads, keeping the order of pending sends.
+                while (position != requestsQueue.begin()) {
+                    auto previous = std::prev(position);
+                    if (((*previous)->requestFlags & RequestFlagInvokeAfter) != 0) {
+                        break;
+                    }
+                    position = previous;
+                }
+            }
+            requestsQueue.insert(position, std::unique_ptr<Request>(request));
             if (immediate) {
                 processRequestQueue(0, 0);
             }
@@ -4074,6 +4086,9 @@ void ConnectionsManager::reconnect(int32_t dcId, int32_t connectionType) {
                     if (LOGS_ENABLED) DEBUG_D("discard connection dcId=%d connectionType=%d", dcId,
                             connectionType);
                     connection->suspendConnection(true);
+                    if (connectionType == ConnectionTypeGeneric && dcId == currentDatacenterId && networkAvailable) {
+                        connection->connect();
+                    }
                 }
             }
         });

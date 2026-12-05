@@ -20,4 +20,6 @@
     <string name="LitegramTrafficProbeRunning">Testing…</string>
     <string name="LitegramTrafficProbeUnavailable">No result</string>
     <string name="LitegramTrafficProbeTimeout">Timed out</string>
+    <string name="LitegramTrafficTelegramConnection">Telegram connection</string>
+    <string name="LitegramTrafficReconnect">Reconnect</string>
 </resources>

@@ -24,6 +24,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.StatsController;
 import org.telegram.messenger.TelegramSpeedProbe;
 import org.telegram.messenger.TrafficPolicy;
+import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCell;
@@ -59,6 +60,8 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
     private int autoRow;
     private int speedRow;
     private int probeRow;
+    private int connectionRow;
+    private int reconnectRow;
     private int averageRow;
     private int latencyRow;
     private int networkRow;
@@ -96,10 +99,12 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
     protected void updateRows() {
         super.updateRows();
         tabsRow = addRow();
-        modeRow = autoRow = probeRow = -1;
+        modeRow = autoRow = probeRow = reconnectRow = -1;
         if (showingSpeed) {
             speedRow = addRow("litegramTrafficSpeed");
             probeRow = addRow("litegramTrafficProbe");
+            connectionRow = addRow("litegramTrafficTelegramConnection");
+            reconnectRow = addRow("litegramTrafficReconnect");
             averageRow = addRow("litegramTrafficAverage");
             latencyRow = addRow("litegramTrafficLatency");
             networkRow = addRow("litegramTrafficNetwork");
@@ -171,6 +176,9 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
         if (position == probeRow) {
             policy.getSpeedProbe().startManual();
             listAdapter.notifyItemChanged(probeRow);
+        } else if (position == reconnectRow) {
+            getConnectionsManager().retryTelegramConnection();
+            listAdapter.notifyItemChanged(connectionRow);
         } else if (position == autoRow) {
             policy.setAutoEnabled(!policy.isAutoEnabled());
             listAdapter.notifyItemRangeChanged(modeRow, 2);
@@ -340,7 +348,7 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
             NetworkProfiler profiler = NetworkProfiler.getInstance();
             int label;
             String value;
-            cell.setEnabled(isProbeAvailable(position));
+            cell.setEnabled(position == reconnectRow || isProbeAvailable(position));
             if (position == probeRow) {
                 label = R.string.LitegramTrafficProbe;
                 var result = policy.getSpeedProbe().getResult();
@@ -351,6 +359,18 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
                     case UNAVAILABLE -> getString(R.string.LitegramTrafficProbeUnavailable);
                     case TIMED_OUT -> getString(R.string.LitegramTrafficProbeTimeout);
                 };
+            } else if (position == connectionRow) {
+                label = R.string.LitegramTrafficTelegramConnection;
+                value = getString(switch (getConnectionsManager().getConnectionState()) {
+                    case ConnectionsManager.ConnectionStateConnected -> R.string.Connected;
+                    case ConnectionsManager.ConnectionStateUpdating -> R.string.Updating;
+                    case ConnectionsManager.ConnectionStateConnectingToProxy -> R.string.ConnectingToProxy;
+                    case ConnectionsManager.ConnectionStateWaitingForNetwork -> R.string.WaitingForNetwork;
+                    default -> R.string.Connecting;
+                });
+            } else if (position == reconnectRow) {
+                label = R.string.LitegramTrafficReconnect;
+                value = "";
             } else if (position == averageRow) {
                 label = R.string.LitegramTrafficAverage;
                 value = speed(profiler.getAverageBps());
@@ -389,7 +409,7 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
             return position >= 0 && (position == autoRow || position == modeRow && !policy.isAutoEnabled()
-                    || isProbeAvailable(position));
+                    || position == reconnectRow || isProbeAvailable(position));
         }
 
         private boolean isProbeAvailable(int position) {

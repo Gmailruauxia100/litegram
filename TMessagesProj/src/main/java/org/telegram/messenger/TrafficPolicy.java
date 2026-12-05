@@ -56,6 +56,7 @@ public final class TrafficPolicy {
     private NetworkProfiler.Observation lastTransfer;
     private NetworkProfiler.Observation lastPing;
     private long connectingSince = -1;
+    private long lastConnectionRetry = -RECONNECT_LIMIT_MS;
     private long reconnectGuardUntil;
     private long probeGuardUntil;
     private TelegramSpeedProbe.Result lastProbe;
@@ -129,6 +130,10 @@ public final class TrafficPolicy {
                 connectingSince = now;
             } else if (now - connectingSince >= RECONNECT_LIMIT_MS) {
                 reconnectGuardUntil = now + RECONNECT_RECOVERY_MS;
+                if (!ApplicationLoader.mainInterfacePaused && now - lastConnectionRetry >= 30_000
+                        && ConnectionsManager.retryWaitingForNetworkWithPendingText()) {
+                    lastConnectionRetry = now;
+                }
             }
         } else {
             connectingSince = -1;

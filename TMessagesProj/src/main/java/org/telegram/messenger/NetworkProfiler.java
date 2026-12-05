@@ -13,6 +13,8 @@ import android.os.SystemClock;
 
 import androidx.annotation.Nullable;
 
+import org.telegram.tgnet.ConnectionsManager;
+
 import java.net.InetAddress;
 import java.util.List;
 import java.util.Objects;
@@ -65,6 +67,7 @@ public final class NetworkProfiler {
     private record DnsRoute(List<InetAddress> servers, boolean privateDns, String hostname) {}
 
     private Network network;
+    private boolean networkObserved;
     private DnsRoute dnsRoute;
     private long nextDnsCheckAt;
     private volatile Observations observations = new Observations(0, null, null, null);
@@ -221,7 +224,11 @@ public final class NetworkProfiler {
                 resetConnectionMeasurements();
                 speedBps = 0;
                 averageBps = 0;
+                if (networkObserved) {
+                    ConnectionsManager.onLitegramNetworkChanged(activeNetwork != null);
+                }
             }
+            networkObserved = true;
             if (activeNetwork == null) {
                 connected = false;
                 networkName = "";
@@ -251,14 +258,14 @@ public final class NetworkProfiler {
             }
             metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
             linkDownKbps = caps.getLinkDownstreamBandwidthKbps();
-            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                networkName = "VPN";
+            } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
                 networkName = "Wi-Fi";
             } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
                 networkName = "Mobile";
             } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
                 networkName = "Ethernet";
-            } else if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
-                networkName = "VPN";
             } else {
                 networkName = "Other";
             }

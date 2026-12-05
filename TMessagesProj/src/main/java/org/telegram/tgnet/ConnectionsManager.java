@@ -128,6 +128,7 @@ public class ConnectionsManager extends BaseController {
     public final static int RequestFlagFailOnServerErrorsExceptFloodWait = 65536;
     public final static int RequestFlagSmallDownload = 131072;
     public final static int RequestFlagDownloadByteBudget = 262144;
+    public final static int RequestFlagPrioritizeText = 524288;
 
     public final static int ConnectionStateConnecting = 1;
     public final static int ConnectionStateWaitingForNetwork = 2;
@@ -994,7 +995,40 @@ public class ConnectionsManager extends BaseController {
             return false;
         }
         int state = manager.connectionState;
-        return state == ConnectionStateConnecting || state == ConnectionStateConnectingToProxy;
+        return state == ConnectionStateConnecting || state == ConnectionStateConnectingToProxy
+                || state == ConnectionStateWaitingForNetwork;
+    }
+
+    public static void onLitegramNetworkChanged(boolean hasNetwork) {
+        dnsCache.clear();
+        for (ConnectionsManager manager : Instance) {
+            if (manager != null && manager.getUserConfig().isClientActivated()) {
+                if (hasNetwork && !ApplicationLoader.mainInterfacePaused) {
+                    manager.retryTelegramConnection();
+                } else {
+                    manager.checkConnection();
+                }
+            }
+        }
+    }
+
+    public static boolean retryWaitingForNetworkWithPendingText() {
+        ConnectionsManager manager = Instance[UserConfig.selectedAccount];
+        if (manager == null || manager.connectionState != ConnectionStateWaitingForNetwork
+                || !manager.getSendMessagesHelper().hasPendingTextMessages()) {
+            return false;
+        }
+        manager.retryTelegramConnection();
+        return true;
+    }
+
+    public void retryTelegramConnection() {
+        checkConnection();
+        int dc = getCurrentDatacenterId();
+        if (dc > 0) {
+            discardConnection(dc, ConnectionTypeGeneric);
+        }
+        resumeNetworkMaybe();
     }
 
     public static void onConnectionPing(final int pingMs, final int currentAccount) {

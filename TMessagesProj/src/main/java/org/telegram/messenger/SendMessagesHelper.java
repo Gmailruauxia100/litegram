@@ -147,6 +147,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     private final HashMap<String, ArrayList<DelayedMessage>> delayedMessages = new HashMap<>();
     private final SparseArray<MessageObject> unsentMessages = new SparseArray<>();
     private final SparseArray<TLRPC.Message> sendingMessages = new SparseArray<>();
+    private final HashSet<Integer> pendingTextMessages = new HashSet<>();
     private final SparseArray<TLRPC.Message> editingMessages = new SparseArray<>();
     private final SparseArray<TLRPC.Message> uploadMessages = new SparseArray<>();
     private final LongSparseArray<Integer> sendingMessagesIdDialogs = new LongSparseArray<>();
@@ -1000,6 +1001,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         delayedMessages.clear();
         unsentMessages.clear();
         sendingMessages.clear();
+        pendingTextMessages.clear();
         editingMessages.clear();
         sendingMessagesIdDialogs.clear();
         uploadMessages.clear();
@@ -7766,7 +7768,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
     }
 
+    public boolean hasPendingTextMessages() {
+        return !pendingTextMessages.isEmpty();
+    }
+
     protected TLRPC.Message removeFromSendingMessages(int mid, boolean scheduled) {
+        pendingTextMessages.remove(mid);
         TLRPC.Message message;
         if (mid > 0) {
             message = editingMessages.get(mid);
@@ -8292,6 +8299,11 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             return;
         }
 
+        int requestFlags = ConnectionsManager.RequestFlagCanCompress | ConnectionsManager.RequestFlagInvokeAfter;
+        if (!scheduled && req instanceof TLRPC.TL_messages_sendMessage text && text.rich_message == null) {
+            pendingTextMessages.add(newMsgObj.id);
+            requestFlags |= ConnectionsManager.RequestFlagPrioritizeText;
+        }
         newMsgObj.reqId = getConnectionsManager().sendRequest(req, (response, error) -> {
             if (scheduled) app.exteraless.chats.ScheduledGuard.sent(currentAccount, response);
             if (error != null && (req instanceof TLRPC.TL_messages_sendMedia || req instanceof TL_ephemeral.TL_sendMessage || req instanceof TLRPC.TL_messages_editMessage || req instanceof TLRPC.TL_messages_addPollAnswer) && FileRefController.isFileRefError(error.text)) {
@@ -8732,7 +8744,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     }
                 });
             }
-        }, null, ConnectionsManager.RequestFlagCanCompress | ConnectionsManager.RequestFlagInvokeAfter);
+        }, null, requestFlags);
         if (parentMessage != null) {
             parentMessage.sendDelayedRequests();
         }

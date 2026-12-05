@@ -20,4 +20,6 @@
     <string name="LitegramTrafficProbeRunning">Замер…</string>
     <string name="LitegramTrafficProbeUnavailable">Нет результата</string>
     <string name="LitegramTrafficProbeTimeout">Тайм-аут</string>
+    <string name="LitegramTrafficTelegramConnection">Связь с Telegram</string>
+    <string name="LitegramTrafficReconnect">Переподключиться</string>
 </resources>

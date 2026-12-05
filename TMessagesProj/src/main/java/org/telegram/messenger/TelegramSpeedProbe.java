@@ -50,15 +50,17 @@ public final class TelegramSpeedProbe {
     void update(NetworkProfiler profiler, boolean automatic) {
         updateRoute(profiler);
         boolean foreground = !ApplicationLoader.mainInterfacePaused && ApplicationLoader.isScreenOn;
-        if (active != null && (!foreground || !profiler.isConnected() || (active.automatic && !automatic))) {
+        boolean canTest = foreground && (automatic || active != null) && canSendProbe(profiler.isConnected());
+        if (active != null && (!foreground || !canTest || (active.automatic && !automatic))) {
             cancel();
+            nextAutomaticAt = 0;
         }
         if (foreground && !wasForeground) {
             nextAutomaticAt = 0;
         }
         wasForeground = foreground;
         long now = SystemClock.elapsedRealtime();
-        if (automatic && foreground && active == null && now >= nextAutomaticAt
+        if (automatic && foreground && canTest && active == null && now >= nextAutomaticAt
                 && now - lastStartedAt >= MIN_AUTO_INTERVAL_MS) {
             start(true, profiler.isConnected(), now);
         }
@@ -81,7 +83,7 @@ public final class TelegramSpeedProbe {
 
     private void start(boolean automatic, boolean connected, long now) {
         nextAutomaticAt = now + AUTO_INTERVAL_MS;
-        if (!connected || !UserConfig.getInstance(account).isClientActivated()) {
+        if (!canSendProbe(connected)) {
             nextAutomaticAt = now + MIN_AUTO_INTERVAL_MS;
             if (!automatic) {
                 result = new Result(Status.UNAVAILABLE, 0);
@@ -100,6 +102,15 @@ public final class TelegramSpeedProbe {
         result = new Result(Status.RUNNING, 0);
         active = new Run(ConnectionsManager.getInstance(account), source, automatic);
         request(active, BASELINE_BYTES);
+    }
+
+    private boolean canSendProbe(boolean connected) {
+        if (!connected || !UserConfig.getInstance(account).isClientActivated()) {
+            return false;
+        }
+        int state = ConnectionsManager.getInstance(account).getConnectionState();
+        return (state == ConnectionsManager.ConnectionStateConnected || state == ConnectionsManager.ConnectionStateUpdating)
+                && !SendMessagesHelper.getInstance(account).hasPendingTextMessages();
     }
 
     private Source findSource() {
@@ -158,7 +169,9 @@ public final class TelegramSpeedProbe {
             return;
         }
         handler.removeCallbacks(run.timeout);
-        if (generation != NetworkProfiler.getInstance().getObservations().generation() || account != UserConfig.selectedAccount) {
+        NetworkProfiler profiler = NetworkProfiler.getInstance();
+        if (generation != profiler.getObservations().generation() || account != UserConfig.selectedAccount
+                || !canSendProbe(profiler.isConnected())) {
             finish(run, Status.IDLE, 0);
         } else if (bytes <= 0 || bytes > limit || elapsed <= 0) {
             finish(run, Status.UNAVAILABLE, 0);
