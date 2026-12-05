@@ -485,10 +485,14 @@ public class ConnectionsManager extends BaseController {
             normalizedObject.serializeToStream(buffer);
             normalizedObject.freeResources();
 
-            long startRequestTime = System.currentTimeMillis();
-            long finalStartRequestTime = startRequestTime;
+            long finalStartRequestTime = System.currentTimeMillis();
+            long requestStartedAt = SystemClock.elapsedRealtime();
+            NetworkProfiler profiler = NetworkProfiler.getInstance();
+            int networkGeneration = profiler.getObservations().generation();
+            boolean smallRpc = connectionType == ConnectionTypeGeneric && buffer.position() <= 2048;
             listen(requestToken, (response, errorCode, errorText, networkType, timestamp, requestMsgId, dcId) -> {
                 try {
+                    long responseTime = SystemClock.elapsedRealtime() - requestStartedAt;
                     TLObject resp = null;
                     TLRPC.TL_error error = null;
                     int responseSize = 0;
@@ -518,16 +522,9 @@ public class ConnectionsManager extends BaseController {
                             ErrorDatabase.showErrorToast(normalizedObject, errorText);
                         }
                     }
-                    // Litegram: реальная скорость передачи для пассивного метра.
-                    // Мелкие ответы не учитываем — у них время почти целиком RTT.
-                    if (responseSize >= 8192 && finalStartRequestTime > 0) {
-                        long elapsed = System.currentTimeMillis() - finalStartRequestTime;
-                        if (elapsed > 0) {
-                            long ping = native_getCurrentPingTime(currentAccount);
-                            long transferTime = ping > 0 ? elapsed - ping : elapsed;
-                            NetworkProfiler.getInstance().noteTransfer(responseSize,
-                                    transferTime > 0 ? transferTime : elapsed);
-                        }
+                    if (resp != null && (smallRpc || responseSize >= 16 * 1024)) {
+                        int ping = responseSize >= 16 * 1024 ? native_getCurrentPingTime(currentAccount) : 0;
+                        profiler.noteResponse(networkGeneration, smallRpc, responseSize, responseTime, ping);
                     }
                     if ((connectionType & ConnectionTypeDownload) != 0 && VideoPlayer.activePlayers.isEmpty()) {
                         long ping_time = native_getCurrentPingTime(currentAccount);
@@ -1126,6 +1123,7 @@ public class ConnectionsManager extends BaseController {
     }
 
     public static void setProxySettings(boolean enabled, ProxySettings settings) {
+        NetworkProfiler.getInstance().resetConnectionMeasurements();
         String address = "";
         int port = 0;
         String username = "";

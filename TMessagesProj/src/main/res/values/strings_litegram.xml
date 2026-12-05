@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="LitegramTrafficTitle">Traffic &amp; mode</string>
-    <string name="LitegramTrafficHeader">Traffic</string>
     <string name="LitegramTrafficMode">Mode</string>
     <string name="LitegramTrafficModeDialog">Traffic mode</string>
-    <string name="LitegramTrafficModeAuto">Auto by speed</string>
     <string name="LitegramTrafficAuto">Automatic mode</string>
-    <string name="LitegramTrafficSpeed">Speed (peak 5 s)</string>
-    <string name="LitegramTrafficAverage">Average (app traffic)</string>
     <string name="LitegramTrafficNetwork">Network</string>
     <string name="LitegramTrafficLinkHint">OS bandwidth hint</string>
     <string name="LitegramTrafficSession">This session</string>
     <string name="LitegramTrafficTotal">All time</string>
     <string name="LitegramTrafficMetered">metered</string>
     <string name="LitegramTrafficUnmetered">unmetered</string>
-    <string name="LitegramTrafficInfo">Speed is the real rate of the app\'s own transfers: the peak over the last 5 seconds, computed from response sizes and timings, plus system traffic counters for the average. This is not a channel speedtest: speedtest saturates the link with parallel streams, while Litegram shows only what it actually moved — and honestly shows 0 when idle. The OS bandwidth hint is a rough radio capability and often lies. The mode is switched automatically only after two matching measurements, with a ±20% hysteresis, and never more than once every 10 seconds. Full: everything as usual. Eco: no autoplay or prefetch. Lite: lazy sync, smaller dialog and history pages. Send-only: outgoing messages only, sync on demand.</string>
-    <string name="LitegramTrafficModeManual">Manual</string>
+    <string name="LitegramTrafficSpeed">Current traffic rate</string>
+    <string name="LitegramTrafficAverage">Average traffic rate</string>
+    <string name="LitegramTrafficSpeedTab">Speed</string>
+    <string name="LitegramTrafficLatency">Request latency</string>
+    <string name="LitegramTrafficMs">%1$d ms</string>
+    <string name="LitegramTrafficKbps">%1$d kbps</string>
 </resources>

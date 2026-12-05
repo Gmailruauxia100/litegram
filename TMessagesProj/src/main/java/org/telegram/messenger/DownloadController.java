@@ -333,6 +333,8 @@ public class DownloadController extends BaseController implements NotificationCe
             getNotificationCenter().addObserver(DownloadController.this, NotificationCenter.fileUploadProgressChanged);
             getNotificationCenter().addObserver(DownloadController.this, NotificationCenter.httpFileDidLoad);
             getNotificationCenter().addObserver(DownloadController.this, NotificationCenter.httpFileDidFailedLoad);
+            TrafficPolicy.getInstance().addListener((mode, automatic) -> checkAutodownloadSettings());
+            checkAutodownloadSettings();
             loadAutoDownloadConfig(false);
         });
 
@@ -475,7 +477,16 @@ public class DownloadController extends BaseController implements NotificationCe
         }
     }
 
+    private static int allowedAutodownloadTypes() {
+        return switch (TrafficPolicy.getInstance().getMode()) {
+            case FULL -> ~0;
+            case ECO -> ~AUTODOWNLOAD_TYPE_VIDEO;
+            case LITE, TEXT -> 0;
+        };
+    }
+
     public int getAutodownloadMask() {
+        int allowedTypes = allowedAutodownloadTypes();
         int result = 0;
         int[] masksArray;
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
@@ -509,7 +520,7 @@ public class DownloadController extends BaseController implements NotificationCe
             if ((masksArray[a] & AUTODOWNLOAD_TYPE_DOCUMENT) != 0) {
                 mask |= AUTODOWNLOAD_TYPE_DOCUMENT;
             }
-            result |= mask << (a * 8);
+            result |= (mask & allowedTypes) << (a * 8);
         }
         return result;
     }
@@ -552,9 +563,11 @@ public class DownloadController extends BaseController implements NotificationCe
                 if (downloadObject.object instanceof TLRPC.Photo) {
                     TLRPC.Photo photo = (TLRPC.Photo) downloadObject.object;
                     TLRPC.PhotoSize photoSize = FileLoader.getClosestPhotoSizeWithSize(photo.sizes, AndroidUtilities.getPhotoSize());
-                    getFileLoader().cancelLoadFile(photoSize);
+                    if (photoSize != null) {
+                        getFileLoader().cancelLowPriorityDownload(FileLoader.getAttachFileName(photoSize));
+                    }
                 } else if (downloadObject.object instanceof TLRPC.Document) {
-                    getFileLoader().cancelLoadFile((TLRPC.Document) downloadObject.object);
+                    getFileLoader().cancelLowPriorityDownload(FileLoader.getAttachFileName(downloadObject.object));
                 }
             }
             photoDownloadQueue.clear();
@@ -566,7 +579,7 @@ public class DownloadController extends BaseController implements NotificationCe
         } else {
             for (int a = 0; a < audioDownloadQueue.size(); a++) {
                 DownloadObject downloadObject = audioDownloadQueue.get(a);
-                getFileLoader().cancelLoadFile((TLRPC.Document) downloadObject.object);
+                getFileLoader().cancelLowPriorityDownload(FileLoader.getAttachFileName(downloadObject.object));
             }
             audioDownloadQueue.clear();
         }
@@ -578,7 +591,7 @@ public class DownloadController extends BaseController implements NotificationCe
             for (int a = 0; a < documentDownloadQueue.size(); a++) {
                 DownloadObject downloadObject = documentDownloadQueue.get(a);
                 TLRPC.Document document = (TLRPC.Document) downloadObject.object;
-                getFileLoader().cancelLoadFile(document);
+                getFileLoader().cancelLowPriorityDownload(FileLoader.getAttachFileName(document));
             }
             documentDownloadQueue.clear();
         }
@@ -589,7 +602,7 @@ public class DownloadController extends BaseController implements NotificationCe
         } else {
             for (int a = 0; a < videoDownloadQueue.size(); a++) {
                 DownloadObject downloadObject = videoDownloadQueue.get(a);
-                getFileLoader().cancelLoadFile((TLRPC.Document) downloadObject.object);
+                getFileLoader().cancelLowPriorityDownload(FileLoader.getAttachFileName(downloadObject.object));
             }
             videoDownloadQueue.clear();
         }
@@ -613,13 +626,16 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public boolean canDownloadMedia(MessageObject messageObject) {
+        if (allowedAutodownloadTypes() == 0) {
+            return false;
+        }
         if (messageObject.getDocument() != null) {
             if (AndroidUtil.isAutoDownloadDisabledFor(messageObject.getDocumentName()) || AyuFilter.isFiltered(messageObject, null)) {
                 return false;
             }
         }
         if (messageObject.type == MessageObject.TYPE_STORY) {
-            if (!SharedConfig.isAutoplayVideo()) return false;
+            if (!TrafficPolicy.getInstance().mayPrefetchMedia() || !SharedConfig.isAutoplayVideo()) return false;
             TLRPC.TL_messageMediaStory mediaStory = (TLRPC.TL_messageMediaStory) MessageObject.getMedia(messageObject);
             TL_stories.StoryItem storyItem = mediaStory.storyItem;
             if (storyItem == null || storyItem.media == null || storyItem.media.document == null || !storyItem.isPublic) {
@@ -627,7 +643,7 @@ public class DownloadController extends BaseController implements NotificationCe
             }
             return true;
         }
-        if (messageObject.sponsoredMedia != null) {
+        if (messageObject.sponsoredMedia != null && TrafficPolicy.getInstance().mayPrefetchMedia()) {
             return true;
         }
         if (messageObject.isHiddenSensitive())
@@ -636,6 +652,9 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public boolean canDownloadMedia(int type, long size) {
+        if ((allowedAutodownloadTypes() & type) == 0) {
+            return false;
+        }
         Preset preset;
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
         if (networkType == StatsController.TYPE_WIFI) {
@@ -661,8 +680,11 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public int canDownloadMediaType(MessageObject messageObject) {
+        if (allowedAutodownloadTypes() == 0) {
+            return 0;
+        }
         if (messageObject.type == MessageObject.TYPE_STORY) {
-            if (!SharedConfig.isAutoplayVideo()) return 0;
+            if (!TrafficPolicy.getInstance().mayPrefetchMedia() || !SharedConfig.isAutoplayVideo()) return 0;
             TLRPC.TL_messageMediaStory mediaStory = (TLRPC.TL_messageMediaStory) MessageObject.getMedia(messageObject);
             TL_stories.StoryItem storyItem = mediaStory.storyItem;
             if (storyItem == null || storyItem.media == null || storyItem.media.document == null || !storyItem.isPublic) {
@@ -670,7 +692,7 @@ public class DownloadController extends BaseController implements NotificationCe
             }
             return 2;
         }
-        if (messageObject.sponsoredMedia != null) {
+        if (messageObject.sponsoredMedia != null && TrafficPolicy.getInstance().mayPrefetchMedia()) {
             return 2;
         }
         if (messageObject.isHiddenSensitive())
@@ -684,8 +706,11 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public int canDownloadMediaType(MessageObject messageObject, long overrideSize) {
+        if (allowedAutodownloadTypes() == 0) {
+            return 0;
+        }
         if (messageObject.type == MessageObject.TYPE_STORY) {
-            if (!SharedConfig.isAutoplayVideo()) return 0;
+            if (!TrafficPolicy.getInstance().mayPrefetchMedia() || !SharedConfig.isAutoplayVideo()) return 0;
             TLRPC.TL_messageMediaStory mediaStory = (TLRPC.TL_messageMediaStory) MessageObject.getMedia(messageObject);
             TL_stories.StoryItem storyItem = mediaStory.storyItem;
             if (storyItem == null || storyItem.media == null || storyItem.media.document == null || !storyItem.isPublic) {
@@ -693,7 +718,7 @@ public class DownloadController extends BaseController implements NotificationCe
             }
             return 2;
         }
-        if (messageObject.sponsoredMedia != null) {
+        if (messageObject.sponsoredMedia != null && TrafficPolicy.getInstance().mayPrefetchMedia()) {
             return 2;
         }
         if (messageObject.isHiddenSensitive())
@@ -749,6 +774,9 @@ public class DownloadController extends BaseController implements NotificationCe
             }
         } else {
             index = 1;
+        }
+        if ((allowedAutodownloadTypes() & type) == 0) {
+            return 0;
         }
         Preset preset;
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
@@ -840,6 +868,9 @@ public class DownloadController extends BaseController implements NotificationCe
         } else {
             index = 1;
         }
+        if ((allowedAutodownloadTypes() & type) == 0) {
+            return 0;
+        }
         Preset preset;
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
         if (networkType == StatsController.TYPE_WIFI) {
@@ -926,6 +957,9 @@ public class DownloadController extends BaseController implements NotificationCe
         } else {
             index = 1;
         }
+        if ((allowedAutodownloadTypes() & type) == 0) {
+            return 0;
+        }
         Preset preset;
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
         if (networkType == StatsController.TYPE_WIFI) {
@@ -1008,6 +1042,9 @@ public class DownloadController extends BaseController implements NotificationCe
         } else {
             index = 1;
         }
+        if ((allowedAutodownloadTypes() & type) == 0) {
+            return 0;
+        }
         Preset preset;
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
         if (networkType == StatsController.TYPE_WIFI) {
@@ -1043,6 +1080,9 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     protected boolean canDownloadNextTrack() {
+        if (!TrafficPolicy.getInstance().mayPrefetchMedia()) {
+            return false;
+        }
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
         if (networkType == StatsController.TYPE_WIFI) {
             return wifiPreset.enabled && getCurrentWiFiPreset().preloadMusic;
@@ -1054,6 +1094,7 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public int getCurrentDownloadMask() {
+        int allowedTypes = allowedAutodownloadTypes();
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
         if (networkType == StatsController.TYPE_WIFI) {
             if (!wifiPreset.enabled) {
@@ -1063,7 +1104,7 @@ public class DownloadController extends BaseController implements NotificationCe
             for (int a = 0; a < 4; a++) {
                 mask |= getCurrentWiFiPreset().mask[a];
             }
-            return mask;
+            return mask & allowedTypes;
         } else if (networkType == StatsController.TYPE_ROAMING) {
             if (!roamingPreset.enabled) {
                 return 0;
@@ -1072,7 +1113,7 @@ public class DownloadController extends BaseController implements NotificationCe
             for (int a = 0; a < 4; a++) {
                 mask |= getCurrentRoamingPreset().mask[a];
             }
-            return mask;
+            return mask & allowedTypes;
         } else {
             if (!mobilePreset.enabled) {
                 return 0;
@@ -1081,7 +1122,7 @@ public class DownloadController extends BaseController implements NotificationCe
             for (int a = 0; a < 4; a++) {
                 mask |= getCurrentMobilePreset().mask[a];
             }
-            return mask;
+            return mask & allowedTypes;
         }
     }
 
@@ -1151,7 +1192,7 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     protected void processDownloadObjects(int type, ArrayList<DownloadObject> objects) {
-        if (objects.isEmpty()) {
+        if (objects.isEmpty() || (getCurrentDownloadMask() & type) == 0) {
             return;
         }
         ArrayList<DownloadObject> queue;
@@ -1805,6 +1846,9 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public boolean canPreloadStories() {
+        if (!TrafficPolicy.getInstance().mayPrefetchMedia()) {
+            return false;
+        }
         Preset preset;
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
         if (networkType == StatsController.TYPE_WIFI) {

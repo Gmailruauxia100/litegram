@@ -657,6 +657,24 @@ public class FileLoader extends BaseController {
         }
     }
 
+    void cancelLowPriorityDownload(String fileName) {
+        fileLoaderQueue.postRunnable(() -> {
+            FileLoadOperation operation = loadOperationPaths.get(fileName);
+            LoadOperationUIObject uiObject = loadOperationPathsUI.get(fileName);
+            if (operation == null || operation.getPriority() != getPriorityValue(PRIORITY_LOW)
+                    || (uiObject != null && uiObject.loadInternalRunnable != null)) {
+                return;
+            }
+            loadOperationPaths.remove(fileName);
+            if (uiObject != null) {
+                loadOperationPathsUI.remove(fileName, uiObject);
+            }
+            FileLoaderPriorityQueue queue = operation.getQueue();
+            queue.cancel(operation);
+            queue.checkLoadingOperations();
+        });
+    }
+
     public void cancel(FileLoadOperation operation) {
         if (operation == null) return;
         final String fileName = operation.getFileName();
@@ -886,6 +904,9 @@ public class FileLoader extends BaseController {
         priority = getPriorityValue(priority);
 
         if (operation != null) {
+            if (priority == 0 && operation.getPriority() > 0) {
+                return operation;
+            }
             if (cacheType != 10 && operation.isPreloadVideoOperation()) {
                 operation.setIsPreloadVideoOperation(false);
             }

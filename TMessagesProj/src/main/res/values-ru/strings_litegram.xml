@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="LitegramTrafficTitle">Трафик и режим</string>
-    <string name="LitegramTrafficHeader">Трафик</string>
     <string name="LitegramTrafficMode">Режим</string>
     <string name="LitegramTrafficModeDialog">Режим трафика</string>
-    <string name="LitegramTrafficModeAuto">Авто по скорости</string>
     <string name="LitegramTrafficAuto">Автоматический режим</string>
-    <string name="LitegramTrafficSpeed">Скорость (пик 5 с)</string>
-    <string name="LitegramTrafficAverage">Средняя (трафик приложения)</string>
     <string name="LitegramTrafficNetwork">Сеть</string>
     <string name="LitegramTrafficLinkHint">Полоса по данным ОС</string>
     <string name="LitegramTrafficSession">За сессию</string>
     <string name="LitegramTrafficTotal">Всего</string>
     <string name="LitegramTrafficMetered">лимитная</string>
     <string name="LitegramTrafficUnmetered">безлимитная</string>
-    <string name="LitegramTrafficInfo">Скорость — это реальная скорость собственных передач приложения: пик за последние 5 секунд, посчитанный по размерам и времени ответов, плюс системные счётчики для среднего. Это не тест канала: speedtest загружает канал параллельными потоками, а Litegram показывает только то, что реально передал, и честно показывает 0 в простое. Полоса по данным ОС — грубая оценка возможностей радио, она часто врёт. Режим переключается автоматически только после двух совпавших замеров, с гистерезисом ±20% и не чаще раза в 10 секунд. Full — всё как обычно. Eco — без автоплея и предзагрузки. Lite — ленивая синхронизация, меньше диалогов и истории. Send-only — только исходящие, синхронизация по запросу.</string>
-    <string name="LitegramTrafficModeManual">Вручную</string>
+    <string name="LitegramTrafficSpeed">Текущая скорость</string>
+    <string name="LitegramTrafficAverage">Средняя скорость</string>
+    <string name="LitegramTrafficSpeedTab">Скорость</string>
+    <string name="LitegramTrafficLatency">Задержка запроса</string>
+    <string name="LitegramTrafficMs">%1$d мс</string>
+    <string name="LitegramTrafficKbps">%1$d кбит/с</string>
 </resources>

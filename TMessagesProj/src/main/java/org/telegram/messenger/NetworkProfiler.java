@@ -11,23 +11,9 @@ import android.os.SystemClock;
 
 import androidx.annotation.Nullable;
 
-/**
- * Пассивный профилировщик сети Litegram.
- *
- * <p>Ничего не отправляет и не тратит трафик. Источников два:
- * <ul>
- *   <li>счётчики {@link android.net.TrafficStats} по своему uid, опрашиваемые раз
- *       в полсекунды — дают «среднюю» скорость приложения;</li>
- *   <li>{@link #noteTransfer(long, long)} — фактический размер ответа и время его
- *       получения из {@code ConnectionsManager}; это честная скорость конкретной
- *       передачи, без простоя между запросами.</li>
- * </ul>
- *
- * <p>Для индикатора и выбора режима берётся пик за последние несколько секунд:
- * именно он показывает, с какой скоростью реально качаются данные. Пропускную
- * способность канала (как у speedtest) приложение не измеряет и не должно —
- * для этого нужен отдельный тест, который тратит трафик.
- */
+import java.util.Objects;
+
+/** Passive application traffic counters and separate network observations. */
 public final class NetworkProfiler {
 
     public interface Listener {
@@ -36,10 +22,6 @@ public final class NetworkProfiler {
 
     private static final long SAMPLE_INTERVAL_MS = 500L;
     private static final double EWMA_ALPHA = 0.35;
-    /** Пик держится столько, потом гаснет — иначе одно удачное скачивание висело бы вечно. */
-    private static final long PEAK_HOLD_MS = 5000L;
-    /** Если трафика не было дольше этого времени, показываем «сейчас 0». */
-    private static final long IDLE_TIMEOUT_MS = 8000L;
 
     private static volatile NetworkProfiler instance;
 
@@ -67,10 +49,15 @@ public final class NetworkProfiler {
     private long sessionRx;
     private long sessionTx;
 
+    private double speedBps;
     private double averageBps;
-    private long averageUpdatedAt;
-    private double peakBps;
-    private long peakAt;
+
+    public record Observation(double value) {}
+    public record Observations(int generation, Observation transfer, Observation previousTransfer,
+                               Observation latency, Observation previousLatency) {}
+
+    private Network network;
+    private volatile Observations observations = new Observations(0, null, null, null, null);
 
     private int linkDownKbps;
     private boolean metered = true;
@@ -95,9 +82,7 @@ public final class NetworkProfiler {
         sessionRx = 0;
         sessionTx = 0;
         averageBps = 0;
-        averageUpdatedAt = 0;
-        peakBps = 0;
-        peakAt = 0;
+        speedBps = 0;
         lastRx = -1;
         lastTx = -1;
         readNetworkHint();
@@ -113,26 +98,11 @@ public final class NetworkProfiler {
         return running;
     }
 
-    /**
-     * Скорость для индикатора и выбора режима: пик за последние 5 секунд,
-     * иначе сглаженное среднее. 0 — трафика давно не было.
-     */
     public double getSpeedBps() {
-        long now = SystemClock.elapsedRealtime();
-        if (now - peakAt <= PEAK_HOLD_MS) {
-            return peakBps;
-        }
-        if (now - averageUpdatedAt > IDLE_TIMEOUT_MS) {
-            return 0;
-        }
-        return averageBps;
+        return speedBps;
     }
 
-    /** Сглаженная скорость приложения (включая простой между запросами). */
     public double getAverageBps() {
-        if (SystemClock.elapsedRealtime() - averageUpdatedAt > IDLE_TIMEOUT_MS) {
-            return 0;
-        }
         return averageBps;
     }
 
@@ -161,21 +131,27 @@ public final class NetworkProfiler {
         return networkName;
     }
 
-    /**
-     * Учесть реальную передачу: {@code bytes} байт за {@code millis} миллисекунд.
-     * Вызывается из {@code ConnectionsManager} на каждый ответ с телом.
-     */
-    public void noteTransfer(long bytes, long millis) {
-        if (bytes <= 0 || millis <= 0) {
+    public Observations getObservations() {
+        return observations;
+    }
+
+    public synchronized void resetConnectionMeasurements() {
+        observations = new Observations(observations.generation() + 1, null, null, null, null);
+    }
+
+    /** Records one successful RPC. A small RPC estimates latency; a large response estimates throughput. */
+    public synchronized void noteResponse(int generation, boolean smallRpc, int bytes, long elapsedMs, int pingMs) {
+        Observations previous = observations;
+        if (generation != previous.generation() || elapsedMs <= 0) {
             return;
         }
-        double bps = bytes * 1000.0 / millis;
-        long now = SystemClock.elapsedRealtime();
-        synchronized (this) {
-            if (bps >= peakBps || now - peakAt > PEAK_HOLD_MS) {
-                peakBps = bps;
-                peakAt = now;
-            }
+        long transferMs = elapsedMs - Math.max(0, pingMs);
+        if (bytes >= 16 * 1024 && transferMs >= 40) {
+            observations = new Observations(generation, new Observation(bytes * 8.0 / transferMs), previous.transfer(),
+                    previous.latency(), previous.previousLatency());
+        } else if (smallRpc && bytes <= 2048) {
+            observations = new Observations(generation, previous.transfer(), previous.previousTransfer(),
+                    new Observation(elapsedMs), previous.latency());
         }
     }
 
@@ -196,19 +172,8 @@ public final class NetworkProfiler {
                 sessionRx += dRx;
                 sessionTx += dTx;
                 if (dt > 0) {
-                    double instant = (dRx + dTx) * 1000.0 / dt;
-                    if (instant > 0) {
-                        averageBps = averageBps <= 0
-                                ? instant
-                                : averageBps + EWMA_ALPHA * (instant - averageBps);
-                        averageUpdatedAt = now;
-                    }
-                    synchronized (this) {
-                        if (instant >= peakBps || now - peakAt > PEAK_HOLD_MS) {
-                            peakBps = instant;
-                            peakAt = now;
-                        }
-                    }
+                    speedBps = (dRx + dTx) * 1000.0 / dt;
+                    averageBps += EWMA_ALPHA * (speedBps - averageBps);
                 }
             }
             lastRx = rx;
@@ -238,16 +203,24 @@ public final class NetworkProfiler {
             if (cm == null) {
                 return;
             }
-            Network network = cm.getActiveNetwork();
-            if (network == null) {
+            Network activeNetwork = cm.getActiveNetwork();
+            if (!Objects.equals(network, activeNetwork)) {
+                network = activeNetwork;
+                resetConnectionMeasurements();
+                speedBps = 0;
+                averageBps = 0;
+            }
+            if (activeNetwork == null) {
                 connected = false;
                 networkName = "";
                 linkDownKbps = 0;
                 return;
             }
-            NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+            NetworkCapabilities caps = cm.getNetworkCapabilities(activeNetwork);
             connected = caps != null;
             if (caps == null) {
+                networkName = "";
+                linkDownKbps = 0;
                 return;
             }
             metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);

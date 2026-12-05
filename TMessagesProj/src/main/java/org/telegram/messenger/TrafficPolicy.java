@@ -2,30 +2,17 @@ package org.telegram.messenger;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.os.SystemClock;
-
-import androidx.annotation.Nullable;
 
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/**
- * Выбор режима экономии трафика Litegram.
- *
- * <p>Режим определяется пассивными замерами {@link NetworkProfiler}: скорость
- * сглаживается, переключение происходит только после двух подряд совпавших
- * замеров и не чаще раза в 10 секунд, с гистерезисом ±20% — чтобы режим не
- * дёргался на границе порога. Пользователь всегда может выбрать режим вручную.
- *
- * <p>Пороги по умолчанию (кбит/с): Full ≥ 10000, Eco ≥ 5000, Lite ≥ 1000,
- * ниже — Send-only.
- */
+/** Global traffic preference. Automatic mode uses network observations, not app traffic counters. */
 public final class TrafficPolicy {
 
     public enum Mode {
         FULL("Full"),
         ECO("Eco"),
         LITE("Lite"),
-        SEND_ONLY("Send-only");
+        TEXT("Text");
 
         public final String displayName;
 
@@ -40,50 +27,30 @@ public final class TrafficPolicy {
 
     private static final String PREF_AUTO = "litegram_traffic_auto";
     private static final String PREF_MANUAL = "litegram_traffic_manual";
-    private static final String PREF_TH_FULL = "litegram_traffic_th_full";
-    private static final String PREF_TH_ECO = "litegram_traffic_th_eco";
-    private static final String PREF_TH_LITE = "litegram_traffic_th_lite";
-
-    private static final int DEFAULT_TH_FULL_KBPS = 10000;
-    private static final int DEFAULT_TH_ECO_KBPS = 5000;
-    private static final int DEFAULT_TH_LITE_KBPS = 1000;
-
-    private static final long MIN_SWITCH_INTERVAL_MS = 10_000L;
     private static final double HYSTERESIS = 0.2;
-    private static final int CONFIRM_SAMPLES = 2;
+    private static final int ECO_LATENCY_MS = 450;
+    private static final int LITE_LATENCY_MS = 900;
 
-    private static volatile TrafficPolicy instance;
+    private static final TrafficPolicy INSTANCE = new TrafficPolicy();
 
     public static TrafficPolicy getInstance() {
-        TrafficPolicy local = instance;
-        if (local == null) {
-            synchronized (TrafficPolicy.class) {
-                local = instance;
-                if (local == null) {
-                    local = new TrafficPolicy();
-                    instance = local;
-                }
-            }
-        }
-        return local;
+        return INSTANCE;
     }
 
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
+    private final Signal bandwidth = new Signal();
+    private final Signal latency = new Signal();
 
-    private Mode current = Mode.FULL;
-    @Nullable
-    private Mode manual;
+    private volatile Mode current = Mode.FULL;
+    private Mode manual = Mode.FULL;
     private boolean auto = true;
-
-    private int thresholdFullKbps = DEFAULT_TH_FULL_KBPS;
-    private int thresholdEcoKbps = DEFAULT_TH_ECO_KBPS;
-    private int thresholdLiteKbps = DEFAULT_TH_LITE_KBPS;
-
-    @Nullable
-    private Mode candidate;
-    private int candidateCount;
-    private long lastSwitchAt;
     private boolean initialized;
+    private int thresholdFullKbps;
+    private int thresholdEcoKbps;
+    private int thresholdLiteKbps;
+    private int generation = -1;
+    private NetworkProfiler.Observation lastTransfer;
+    private NetworkProfiler.Observation lastLatency;
 
     private TrafficPolicy() {
     }
@@ -92,16 +59,24 @@ public final class TrafficPolicy {
         if (initialized) {
             return;
         }
-        initialized = true;
         SharedPreferences prefs = prefs();
-        auto = prefs.getBoolean(PREF_AUTO, true);
-        thresholdFullKbps = prefs.getInt(PREF_TH_FULL, DEFAULT_TH_FULL_KBPS);
-        thresholdEcoKbps = prefs.getInt(PREF_TH_ECO, DEFAULT_TH_ECO_KBPS);
-        thresholdLiteKbps = prefs.getInt(PREF_TH_LITE, DEFAULT_TH_LITE_KBPS);
-        String manualName = prefs.getString(PREF_MANUAL, null);
-        manual = parseMode(manualName);
-        current = manual != null ? manual : Mode.FULL;
-
+        String savedMode = prefs.getString(PREF_MANUAL, null);
+        if ("SEND_ONLY".equals(savedMode)) {
+            manual = Mode.TEXT;
+        } else {
+            for (Mode mode : Mode.values()) {
+                if (mode.name().equals(savedMode)) {
+                    manual = mode;
+                    break;
+                }
+            }
+        }
+        auto = savedMode == null && prefs.getBoolean(PREF_AUTO, true);
+        thresholdLiteKbps = Math.max(1, prefs.getInt("litegram_traffic_th_lite", 1000));
+        thresholdEcoKbps = Math.max(thresholdLiteKbps, prefs.getInt("litegram_traffic_th_eco", 5000));
+        thresholdFullKbps = Math.max(thresholdEcoKbps, prefs.getInt("litegram_traffic_th_full", 10000));
+        setCurrent(auto ? Mode.FULL : manual);
+        initialized = true;
         NetworkProfiler.getInstance().setListener(this::onNetworkSample);
         NetworkProfiler.getInstance().start();
     }
@@ -110,141 +85,83 @@ public final class TrafficPolicy {
         return ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
     }
 
-    @Nullable
-    private static Mode parseMode(@Nullable String name) {
-        if (name == null) {
-            return null;
+    private synchronized void onNetworkSample(NetworkProfiler profiler) {
+        var observations = profiler.getObservations();
+        if (generation != observations.generation()) {
+            generation = observations.generation();
+            bandwidth.reset();
+            latency.reset();
+            lastTransfer = null;
+            lastLatency = null;
         }
-        for (Mode mode : Mode.values()) {
-            if (mode.name().equals(name)) {
-                return mode;
+        if (observations.transfer() != null && lastTransfer != observations.transfer()) {
+            if (observations.previousTransfer() != null && lastTransfer != observations.previousTransfer()) {
+                observeBandwidth(observations.previousTransfer());
             }
+            lastTransfer = observations.transfer();
+            observeBandwidth(lastTransfer);
         }
-        return null;
-    }
-
-    private void onNetworkSample(NetworkProfiler profiler) {
-        double kbps = profiler.getSpeedBps() * 8.0 / 1000.0;
-        if (kbps <= 0) {
-            return;
+        if (observations.latency() != null && lastLatency != observations.latency()) {
+            if (observations.previousLatency() != null && lastLatency != observations.previousLatency()) {
+                observeLatency(observations.previousLatency());
+            }
+            lastLatency = observations.latency();
+            observeLatency(lastLatency);
         }
-        synchronized (this) {
-            if (manual != null) {
-                setCurrent(manual, false);
-                return;
-            }
-            if (!auto) {
-                return;
-            }
-            Mode target = modeForKbps(kbps);
-            if (target == current) {
-                candidate = null;
-                candidateCount = 0;
-                return;
-            }
-            if (!passesHysteresis(target, kbps)) {
-                candidate = null;
-                candidateCount = 0;
-                return;
-            }
-            long now = SystemClock.elapsedRealtime();
-            if (target != candidate) {
-                candidate = target;
-                candidateCount = 1;
-                return;
-            }
-            candidateCount++;
-            if (candidateCount >= CONFIRM_SAMPLES && now - lastSwitchAt >= MIN_SWITCH_INTERVAL_MS) {
-                candidate = null;
-                candidateCount = 0;
-                lastSwitchAt = now;
-                setCurrent(target, true);
-            }
+        if (auto && profiler.isConnected()) {
+            setCurrent(automaticMode());
         }
     }
 
-    private boolean passesHysteresis(Mode target, double kbps) {
-        if (target.ordinal() > current.ordinal()) {
-            // переходим на более экономный режим — порог должен быть заметно ниже
-            return kbps < lowerBoundary(current) * (1.0 - HYSTERESIS);
-        }
-        // возвращаемся на более быстрый режим — заметно выше
-        return kbps > upperBoundary(current) * (1.0 + HYSTERESIS);
-    }
-
-    private double lowerBoundary(Mode mode) {
-        switch (mode) {
-            case FULL:
-                return thresholdFullKbps;
-            case ECO:
-                return thresholdEcoKbps;
-            case LITE:
-                return thresholdLiteKbps;
-            default:
-                return 0;
-        }
-    }
-
-    private double upperBoundary(Mode mode) {
-        switch (mode) {
-            case SEND_ONLY:
-                return thresholdLiteKbps;
-            case LITE:
-                return thresholdEcoKbps;
-            case ECO:
-                return thresholdFullKbps;
-            default:
-                return Double.MAX_VALUE;
-        }
-    }
-
-    private Mode modeForKbps(double kbps) {
+    private void observeBandwidth(NetworkProfiler.Observation observation) {
+        double kbps = observation.value();
         if (kbps >= thresholdFullKbps) {
-            return Mode.FULL;
+            bandwidth.observe(Mode.FULL);
+        } else if (kbps >= thresholdEcoKbps) {
+            bandwidth.observe(Mode.ECO);
+        } else if (kbps >= thresholdLiteKbps) {
+            bandwidth.observe(Mode.LITE);
+        } else {
+            bandwidth.observe(Mode.TEXT);
         }
-        if (kbps >= thresholdEcoKbps) {
-            return Mode.ECO;
-        }
-        if (kbps >= thresholdLiteKbps) {
-            return Mode.LITE;
-        }
-        return Mode.SEND_ONLY;
     }
 
-    private void setCurrent(Mode mode, boolean automatic) {
-        if (current == mode) {
+    private void observeLatency(NetworkProfiler.Observation observation) {
+        latency.observe(classify(observation.value(), ECO_LATENCY_MS, LITE_LATENCY_MS,
+                Mode.FULL, Mode.LITE, latency.mode));
+    }
+
+    private Mode automaticMode() {
+        return bandwidth.confirmed ? bandwidth.mode : latency.mode;
+    }
+
+    private static Mode classify(double value, double low, double high, Mode below, Mode above, Mode previous) {
+        // Require a wider margin to leave the currently confirmed band.
+        if (value < low * (previous == below ? 1 + HYSTERESIS : 1 - HYSTERESIS)) {
+            return below;
+        }
+        if (value >= high * (previous == above ? 1 - HYSTERESIS : 1 + HYSTERESIS)) {
+            return above;
+        }
+        return Mode.ECO;
+    }
+
+    private void setCurrent(Mode mode) {
+        if (mode == current) {
             return;
         }
         current = mode;
-        for (Listener l : listeners) {
+        for (Listener listener : listeners) {
             try {
-                l.onTrafficModeChanged(mode, automatic);
-            } catch (Throwable t) {
-                FileLog.e(t);
+                listener.onTrafficModeChanged(mode, auto);
+            } catch (RuntimeException e) {
+                FileLog.e(e);
             }
         }
     }
 
-    public synchronized Mode getMode() {
+    public Mode getMode() {
         return current;
-    }
-
-    @Nullable
-    public synchronized Mode getManualMode() {
-        return manual;
-    }
-
-    /** null — автоматический выбор по скорости. */
-    public synchronized void setManualMode(@Nullable Mode mode) {
-        manual = mode;
-        prefs().edit()
-                .putString(PREF_MANUAL, mode == null ? null : mode.name())
-                .apply();
-        candidate = null;
-        candidateCount = 0;
-        if (mode != null) {
-            setCurrent(mode, false);
-        }
     }
 
     public synchronized boolean isAutoEnabled() {
@@ -252,74 +169,68 @@ public final class TrafficPolicy {
     }
 
     public synchronized void setAutoEnabled(boolean enabled) {
+        if (enabled == auto) {
+            return;
+        }
         auto = enabled;
-        prefs().edit()
-                .putBoolean(PREF_AUTO, enabled)
-                .apply();
-        candidate = null;
-        candidateCount = 0;
+        if (!enabled) {
+            manual = current;
+        }
+        saveSelection();
+        setCurrent(enabled ? automaticMode() : manual);
     }
 
-    public synchronized int getThresholdFullKbps() {
-        return thresholdFullKbps;
+    public synchronized void setManualMode(Mode mode) {
+        if (auto) {
+            return;
+        }
+        manual = mode;
+        saveSelection();
+        setCurrent(mode);
     }
 
-    public synchronized int getThresholdEcoKbps() {
-        return thresholdEcoKbps;
-    }
-
-    public synchronized int getThresholdLiteKbps() {
-        return thresholdLiteKbps;
+    private void saveSelection() {
+        prefs().edit().putBoolean(PREF_AUTO, auto)
+                .putString(PREF_MANUAL, auto ? null : manual.name()).apply();
     }
 
     public void addListener(Listener listener) {
-        if (!listeners.contains(listener)) {
-            listeners.add(listener);
-        }
+        listeners.addIfAbsent(listener);
     }
 
     public void removeListener(Listener listener) {
         listeners.remove(listener);
     }
 
-    // ---- точки принятия решений, которые будут использовать остальные подсистемы ----
-
-    /** Можно ли сейчас тянуть обновления (getDifference, список чатов и т.п.). */
-    public boolean maySyncNow() {
-        return getMode() != Mode.SEND_ONLY;
-    }
-
-    /** Разрешена ли фоновая предзагрузка медиа. */
     public boolean mayPrefetchMedia() {
-        Mode mode = getMode();
-        return mode == Mode.FULL;
+        return current == Mode.FULL;
     }
 
-    /** Автозагрузка превью/мелких фото. */
-    public boolean mayAutoDownloadPhoto() {
-        Mode mode = getMode();
-        return mode == Mode.FULL || mode == Mode.ECO;
+    public boolean maySendTypingAndFetchLinkPreviews() {
+        return current != Mode.TEXT;
     }
 
-    public int getDialogLimit() {
-        switch (getMode()) {
-            case FULL:
-                return 100;
-            case ECO:
-                return 50;
-            default:
-                return 10;
+    private static final class Signal {
+        Mode mode = Mode.FULL;
+        Mode candidate;
+        boolean confirmed;
+
+        void reset() {
+            mode = Mode.FULL;
+            candidate = null;
+            confirmed = false;
         }
-    }
 
-    public int getHistoryLimit() {
-        switch (getMode()) {
-            case FULL:
-                return 100;
-            case ECO:
-                return 50;
-            default:
-                return 20;
+        void observe(Mode next) {
+            if (confirmed && next == mode) {
+                candidate = null;
+            } else if (next == candidate) {
+                mode = next;
+                candidate = null;
+                confirmed = true;
+            } else {
+                candidate = next;
+            }
         }
     }
 }
