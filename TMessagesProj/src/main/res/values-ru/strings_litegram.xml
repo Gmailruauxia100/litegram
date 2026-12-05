@@ -16,15 +16,4 @@
     <string name="LitegramTrafficUnmetered">безлимитная</string>
     <string name="LitegramTrafficInfo">Скорость — это реальная скорость собственных передач приложения: пик за последние 5 секунд, посчитанный по размерам и времени ответов, плюс системные счётчики для среднего. Это не тест канала: speedtest загружает канал параллельными потоками, а Litegram показывает только то, что реально передал, и честно показывает 0 в простое. Полоса по данным ОС — грубая оценка возможностей радио, она часто врёт. Режим переключается автоматически только после двух совпавших замеров, с гистерезисом ±20% и не чаще раза в 10 секунд. Full — всё как обычно. Eco — без автоплея и предзагрузки. Lite — ленивая синхронизация, меньше диалогов и истории. Send-only — только исходящие, синхронизация по запросу.</string>
     <string name="LitegramTrafficModeManual">Вручную</string>
-    <string name="LitegramTrafficTabMode">Режим</string>
-    <string name="LitegramTrafficTabStats">Статистика</string>
-    <string name="LitegramTrafficNow">Сейчас</string>
-    <string name="LitegramTrafficModeAutoDesc">Выбирается по измеренной скорости</string>
-    <string name="LitegramTrafficModeFullDesc">Всё как обычно</string>
-    <string name="LitegramTrafficModeEcoDesc">Без автоплея и предзагрузки</string>
-    <string name="LitegramTrafficModeLiteDesc">Ленивая синхронизация, меньше страниц</string>
-    <string name="LitegramTrafficModeSendOnlyDesc">Только исходящие, синк по запросу</string>
-    <string name="LitegramTrafficModeCaption">Авто выбирает режим по скорости реальных передач. Ручной выбор всегда главнее.</string>
-    <string name="LitegramTrafficStatsSpeed">Скорость передач, пик за 5 с</string>
-    <string name="LitegramTrafficStatsCaption">Скорость собственных передач приложения, а не тест канала.</string>
 </resources>
