@@ -94,12 +94,12 @@ public final class TrafficPolicy {
         }
         initialized = true;
         SharedPreferences prefs = prefs();
-        auto = prefs.getBoolean(PREF_AUTO, true);
         thresholdFullKbps = prefs.getInt(PREF_TH_FULL, DEFAULT_TH_FULL_KBPS);
         thresholdEcoKbps = prefs.getInt(PREF_TH_ECO, DEFAULT_TH_ECO_KBPS);
         thresholdLiteKbps = prefs.getInt(PREF_TH_LITE, DEFAULT_TH_LITE_KBPS);
         String manualName = prefs.getString(PREF_MANUAL, null);
         manual = parseMode(manualName);
+        auto = manual == null && prefs.getBoolean(PREF_AUTO, true);
         current = manual != null ? manual : Mode.FULL;
 
         NetworkProfiler.getInstance().setListener(this::onNetworkSample);
@@ -237,8 +237,10 @@ public final class TrafficPolicy {
     /** null — автоматический выбор по скорости. */
     public synchronized void setManualMode(@Nullable Mode mode) {
         manual = mode;
+        auto = mode == null;
         prefs().edit()
                 .putString(PREF_MANUAL, mode == null ? null : mode.name())
+                .putBoolean(PREF_AUTO, auto)
                 .apply();
         candidate = null;
         candidateCount = 0;

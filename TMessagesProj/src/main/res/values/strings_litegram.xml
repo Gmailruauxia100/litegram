@@ -16,4 +16,15 @@
     <string name="LitegramTrafficUnmetered">unmetered</string>
     <string name="LitegramTrafficInfo">Speed is the real rate of the app\'s own transfers: the peak over the last 5 seconds, computed from response sizes and timings, plus system traffic counters for the average. This is not a channel speedtest: speedtest saturates the link with parallel streams, while Litegram shows only what it actually moved — and honestly shows 0 when idle. The OS bandwidth hint is a rough radio capability and often lies. The mode is switched automatically only after two matching measurements, with a ±20% hysteresis, and never more than once every 10 seconds. Full: everything as usual. Eco: no autoplay or prefetch. Lite: lazy sync, smaller dialog and history pages. Send-only: outgoing messages only, sync on demand.</string>
     <string name="LitegramTrafficModeManual">Manual</string>
+    <string name="LitegramTrafficTabMode">Mode</string>
+    <string name="LitegramTrafficTabStats">Stats</string>
+    <string name="LitegramTrafficNow">Now</string>
+    <string name="LitegramTrafficModeAutoDesc">Switches by measured speed</string>
+    <string name="LitegramTrafficModeFullDesc">Everything as usual</string>
+    <string name="LitegramTrafficModeEcoDesc">No autoplay or prefetch</string>
+    <string name="LitegramTrafficModeLiteDesc">Lazy sync, smaller pages</string>
+    <string name="LitegramTrafficModeSendOnlyDesc">Outgoing only, sync on demand</string>
+    <string name="LitegramTrafficModeCaption">Auto picks the mode from the speed of real transfers. A manual choice always wins.</string>
+    <string name="LitegramTrafficStatsSpeed">Transfer speed, peak over 5 s</string>
+    <string name="LitegramTrafficStatsCaption">Speed of the app\'s own transfers, not a channel test.</string>
 </resources>
