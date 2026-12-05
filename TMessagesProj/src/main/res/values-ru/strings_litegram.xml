@@ -16,4 +16,8 @@
     <string name="LitegramTrafficLatency">Пинг Telegram</string>
     <string name="LitegramTrafficMs">%1$d мс</string>
     <string name="LitegramTrafficKbps">%1$d кбит/с</string>
+    <string name="LitegramTrafficProbe">Проверить скорость</string>
+    <string name="LitegramTrafficProbeRunning">Замер…</string>
+    <string name="LitegramTrafficProbeUnavailable">Нет результата</string>
+    <string name="LitegramTrafficProbeTimeout">Тайм-аут</string>
 </resources>

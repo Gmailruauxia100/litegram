@@ -2,8 +2,10 @@ package org.telegram.messenger;
 
 import android.content.Context;
 import android.net.ConnectivityManager;
+import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
@@ -11,6 +13,8 @@ import android.os.SystemClock;
 
 import androidx.annotation.Nullable;
 
+import java.net.InetAddress;
+import java.util.List;
 import java.util.Objects;
 
 /** Passive application traffic counters and separate network observations. */
@@ -22,6 +26,7 @@ public final class NetworkProfiler {
 
     public static final int MIN_DOWNLOAD_SAMPLE_BYTES = 128 * 1024;
     private static final long SAMPLE_INTERVAL_MS = 500L;
+    private static final long DNS_CHECK_INTERVAL_MS = 5_000;
     private static final double EWMA_ALPHA = 0.35;
 
     private static volatile NetworkProfiler instance;
@@ -57,7 +62,11 @@ public final class NetworkProfiler {
     public record Observations(int generation, Observation transfer, Observation previousTransfer,
                                Observation ping) {}
 
+    private record DnsRoute(List<InetAddress> servers, boolean privateDns, String hostname) {}
+
     private Network network;
+    private DnsRoute dnsRoute;
+    private long nextDnsCheckAt;
     private volatile Observations observations = new Observations(0, null, null, null);
 
     private int linkDownKbps;
@@ -207,6 +216,8 @@ public final class NetworkProfiler {
             Network activeNetwork = cm.getActiveNetwork();
             if (!Objects.equals(network, activeNetwork)) {
                 network = activeNetwork;
+                dnsRoute = null;
+                nextDnsCheckAt = 0;
                 resetConnectionMeasurements();
                 speedBps = 0;
                 averageBps = 0;
@@ -216,6 +227,20 @@ public final class NetworkProfiler {
                 networkName = "";
                 linkDownKbps = 0;
                 return;
+            }
+            long now = SystemClock.elapsedRealtime();
+            if (now >= nextDnsCheckAt) {
+                nextDnsCheckAt = now + DNS_CHECK_INTERVAL_MS;
+                LinkProperties properties = cm.getLinkProperties(activeNetwork);
+                if (properties != null) {
+                    DnsRoute currentDns = new DnsRoute(properties.getDnsServers(),
+                            Build.VERSION.SDK_INT >= 28 && properties.isPrivateDnsActive(),
+                            Build.VERSION.SDK_INT >= 28 ? properties.getPrivateDnsServerName() : null);
+                    if (dnsRoute != null && !dnsRoute.equals(currentDns)) {
+                        resetConnectionMeasurements();
+                    }
+                    dnsRoute = currentDns;
+                }
             }
             NetworkCapabilities caps = cm.getNetworkCapabilities(activeNetwork);
             connected = caps != null;

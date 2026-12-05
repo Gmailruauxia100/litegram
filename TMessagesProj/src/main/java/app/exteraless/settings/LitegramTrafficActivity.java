@@ -22,6 +22,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NetworkProfiler;
 import org.telegram.messenger.R;
 import org.telegram.messenger.StatsController;
+import org.telegram.messenger.TelegramSpeedProbe;
 import org.telegram.messenger.TrafficPolicy;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
@@ -57,6 +58,7 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
     private int modeRow;
     private int autoRow;
     private int speedRow;
+    private int probeRow;
     private int averageRow;
     private int latencyRow;
     private int networkRow;
@@ -94,9 +96,10 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
     protected void updateRows() {
         super.updateRows();
         tabsRow = addRow();
-        modeRow = autoRow = -1;
+        modeRow = autoRow = probeRow = -1;
         if (showingSpeed) {
             speedRow = addRow("litegramTrafficSpeed");
+            probeRow = addRow("litegramTrafficProbe");
             averageRow = addRow("litegramTrafficAverage");
             latencyRow = addRow("litegramTrafficLatency");
             networkRow = addRow("litegramTrafficNetwork");
@@ -165,7 +168,10 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
 
     @Override
     protected void onItemClick(View view, int position, float x, float y) {
-        if (position == autoRow) {
+        if (position == probeRow) {
+            policy.getSpeedProbe().startManual();
+            listAdapter.notifyItemChanged(probeRow);
+        } else if (position == autoRow) {
             policy.setAutoEnabled(!policy.isAutoEnabled());
             listAdapter.notifyItemRangeChanged(modeRow, 2);
         } else if (position == modeRow && !policy.isAutoEnabled() && getParentActivity() != null) {
@@ -334,7 +340,18 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
             NetworkProfiler profiler = NetworkProfiler.getInstance();
             int label;
             String value;
-            if (position == averageRow) {
+            cell.setEnabled(isProbeAvailable(position));
+            if (position == probeRow) {
+                label = R.string.LitegramTrafficProbe;
+                var result = policy.getSpeedProbe().getResult();
+                value = switch (result.status()) {
+                    case IDLE -> "";
+                    case RUNNING -> getString(R.string.LitegramTrafficProbeRunning);
+                    case READY -> formatString(R.string.LitegramTrafficKbps, result.kbps());
+                    case UNAVAILABLE -> getString(R.string.LitegramTrafficProbeUnavailable);
+                    case TIMED_OUT -> getString(R.string.LitegramTrafficProbeTimeout);
+                };
+            } else if (position == averageRow) {
                 label = R.string.LitegramTrafficAverage;
                 value = speed(profiler.getAverageBps());
             } else if (position == latencyRow) {
@@ -371,7 +388,12 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position >= 0 && (position == autoRow || position == modeRow && !policy.isAutoEnabled());
+            return position >= 0 && (position == autoRow || position == modeRow && !policy.isAutoEnabled()
+                    || isProbeAvailable(position));
+        }
+
+        private boolean isProbeAvailable(int position) {
+            return position == probeRow && policy.getSpeedProbe().getResult().status() != TelegramSpeedProbe.Status.RUNNING;
         }
 
         @Override

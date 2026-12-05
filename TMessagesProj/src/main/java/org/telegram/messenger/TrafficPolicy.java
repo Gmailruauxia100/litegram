@@ -32,6 +32,7 @@ public final class TrafficPolicy {
     private static final String PREF_MANUAL = "litegram_traffic_manual";
     private static final long RECONNECT_LIMIT_MS = 8_000;
     private static final long RECONNECT_RECOVERY_MS = 5_000;
+    private static final long PROBE_TIMEOUT_RECOVERY_MS = 30_000;
 
     private static final TrafficPolicy INSTANCE = new TrafficPolicy();
 
@@ -42,6 +43,7 @@ public final class TrafficPolicy {
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Signal bandwidth = new Signal();
     private final Signal ping = new Signal();
+    private final TelegramSpeedProbe speedProbe = new TelegramSpeedProbe();
 
     private volatile Mode current = Mode.FULL;
     private Mode manual = Mode.FULL;
@@ -55,6 +57,8 @@ public final class TrafficPolicy {
     private NetworkProfiler.Observation lastPing;
     private long connectingSince = -1;
     private long reconnectGuardUntil;
+    private long probeGuardUntil;
+    private TelegramSpeedProbe.Result lastProbe;
 
     private TrafficPolicy() {
     }
@@ -99,6 +103,7 @@ public final class TrafficPolicy {
             lastPing = null;
             connectingSince = -1;
             reconnectGuardUntil = 0;
+            probeGuardUntil = 0;
         }
         if (observations.transfer() != null && lastTransfer != observations.transfer()) {
             if (observations.previousTransfer() != null && lastTransfer != observations.previousTransfer()) {
@@ -128,26 +133,41 @@ public final class TrafficPolicy {
         } else {
             connectingSince = -1;
         }
+        speedProbe.update(profiler, auto);
+        var result = speedProbe.getResult();
+        if (result != lastProbe) {
+            lastProbe = result;
+            if (result.status() == TelegramSpeedProbe.Status.READY) {
+                bandwidth.confirm(bandwidthMode(result.kbps()));
+                probeGuardUntil = 0;
+            } else if (result.status() == TelegramSpeedProbe.Status.TIMED_OUT && auto) {
+                probeGuardUntil = now + PROBE_TIMEOUT_RECOVERY_MS;
+            }
+        }
         if (auto && profiler.isConnected()) {
             setCurrent(automaticMode(now));
         }
     }
 
     private void observeBandwidth(NetworkProfiler.Observation observation) {
-        double kbps = observation.value();
+        bandwidth.observe(bandwidthMode(observation.value()));
+    }
+
+    private Mode bandwidthMode(double kbps) {
         if (kbps >= thresholdFullKbps) {
-            bandwidth.observe(Mode.FULL);
-        } else if (kbps >= thresholdEcoKbps) {
-            bandwidth.observe(Mode.ECO);
-        } else if (kbps >= thresholdLiteKbps) {
-            bandwidth.observe(Mode.LITE);
-        } else {
-            bandwidth.observe(Mode.TEXT);
+            return Mode.FULL;
         }
+        if (kbps >= thresholdEcoKbps) {
+            return Mode.ECO;
+        }
+        if (kbps >= thresholdLiteKbps) {
+            return Mode.LITE;
+        }
+        return Mode.TEXT;
     }
 
     private Mode automaticMode(long now) {
-        Mode connectionMode = now < reconnectGuardUntil ? Mode.LITE : ping.mode;
+        Mode connectionMode = now < Math.max(reconnectGuardUntil, probeGuardUntil) ? Mode.LITE : ping.mode;
         return connectionMode.ordinal() > bandwidth.mode.ordinal() ? connectionMode : bandwidth.mode;
     }
 
@@ -163,6 +183,10 @@ public final class TrafficPolicy {
                 FileLog.e(e);
             }
         }
+    }
+
+    public TelegramSpeedProbe getSpeedProbe() {
+        return speedProbe;
     }
 
     public Mode getMode() {
@@ -220,7 +244,11 @@ public final class TrafficPolicy {
         Mode candidate;
 
         void reset() {
-            mode = Mode.FULL;
+            confirm(Mode.FULL);
+        }
+
+        void confirm(Mode confirmed) {
+            mode = confirmed;
             candidate = null;
         }
 
@@ -228,8 +256,7 @@ public final class TrafficPolicy {
             if (next == mode) {
                 candidate = null;
             } else if (next == candidate) {
-                mode = next;
-                candidate = null;
+                confirm(next);
             } else {
                 candidate = next;
             }

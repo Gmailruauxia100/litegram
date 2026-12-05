@@ -16,4 +16,8 @@
     <string name="LitegramTrafficLatency">Telegram ping</string>
     <string name="LitegramTrafficMs">%1$d ms</string>
     <string name="LitegramTrafficKbps">%1$d kbps</string>
+    <string name="LitegramTrafficProbe">Test Telegram speed</string>
+    <string name="LitegramTrafficProbeRunning">Testing…</string>
+    <string name="LitegramTrafficProbeUnavailable">No result</string>
+    <string name="LitegramTrafficProbeTimeout">Timed out</string>
 </resources>
