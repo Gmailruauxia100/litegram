@@ -3184,6 +3184,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         ActionBar actionBar = new ActionBar(context, resourceProvider) {
 
             @Override
+            protected int getSingleLineTitleSize() {
+                return usesMaterialYouDialogList() && getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE
+                        ? 24 : super.getSingleLineTitleSize();
+            }
+
+            @Override
             public void setTranslationY(float translationY) {
                 if (translationY != getTranslationY() && fragmentView != null) {
                     fragmentView.invalidate();
@@ -3381,7 +3387,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         };
         // openExtera: полоса пилюль в строке поиска, вся логика — в PillStackController
         app.exteraless.pillstack.PillStackController.attach(fragmentSearchField, fragmentSearchField.editText);
-        fragmentSearchField.setPadding(dp(4), dp(4), dp(4), dp(4));
+        final boolean materialYouDialogList = usesMaterialYouDialogList();
+        int searchVerticalInset = materialYouDialogList ? dp(2) : dp(4);
+        fragmentSearchField.setPadding(dp(4), searchVerticalInset, dp(4), searchVerticalInset);
+        if (materialYouDialogList) {
+            fragmentSearchField.setMaterialYouStyle();
+        }
         fragmentSearchField.setPivotX(0);
         fragmentSearchField.setPivotY(0);
         if (initialDialogsType == DIALOGS_TYPE_DEFAULT) {
@@ -3691,6 +3702,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
             };
+            if (materialYouDialogList) {
+                filterTabsView.setMaterialYouStyle();
+            }
             filterTabsView.setVisibility(View.GONE);
             canShowFilterTabsView = false;
             animatorFilterTabsVisible.setValue(false, false);
@@ -5385,7 +5399,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 4, 0, 4, 0));
         }
 
-        if (fragmentSearchField != null) {
+        if (fragmentSearchField != null && !materialYouDialogList) {
             fragmentSearchField.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(fragmentSearchField, BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
         }
 
@@ -7115,6 +7129,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private boolean isMainFolderList() {
         return initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect && folderId == 0 && communityId == 0;
+    }
+
+    public boolean usesMaterialYouDialogList() {
+        return isMainFolderList() && !inPreviewMode && AppearanceConfig.m3ListItems();
     }
 
     private void toggleStartupFolder(MessagesController.DialogFilter filter) {

@@ -149,6 +149,7 @@ import java.util.Objects;
 import java.util.Stack;
 import java.util.TimeZone;
 
+import app.exteraless.appearance.MaterialYouColors;
 import me.vkryl.android.animator.BoolAnimator;
 import java.util.HashSet;
 
@@ -335,6 +336,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         this.isTransitionSupport = isTransitionSupport;
     }
 
+    public void setMaterialYouStyle() {
+        materialYouBackgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    }
+
     public void setIsShareToStoryCell() {
         repostStoryDrawable = new ShareDialogCell.RepostStoryDrawable(getContext(), this, R.drawable.forward_to_stories, resourcesProvider);
         isShareToStoryCell = true;
@@ -365,9 +370,17 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             if (!isAttachedToWindow() || currentDialogId == 0 && customDialog == null) {
                 return;
             }
+            updateMaterialYouColors();
             update(0);
         } catch (Exception e) {
             FileLog.e(e);
+        }
+    }
+
+    private void updateMaterialYouColors() {
+        if (materialYouBackgroundPaint != null) {
+            materialYouBackgroundColor = MaterialYouColors.surfaceContainer(resourcesProvider);
+            materialYouUnreadColor = MaterialYouColors.secondaryContainer(resourcesProvider);
         }
     }
 
@@ -383,6 +396,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         colors.add(Theme.key_chats_nameMessage);
         colors.add(Theme.key_windowBackgroundWhiteGrayText);
         colors.add(Theme.key_windowBackgroundWhite);
+        colors.add(Theme.key_windowBackgroundWhiteBlueText);
         colors.add(Theme.key_checkboxCheck);
         colors.add(Theme.key_chats_archivePinBackground);
         colors.add(Theme.key_chats_archiveBackground);
@@ -712,6 +726,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private int drawScam;
 
     private boolean isSelected;
+    private Paint materialYouBackgroundPaint;
+    private int materialYouBackgroundColor;
+    private int materialYouUnreadColor;
 
     private RectF rect = new RectF();
     private DialogsAdapter.DialogsPreloader preloader;
@@ -1055,6 +1072,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        updateMaterialYouColors();
         avatarImage.onAttachedToWindow();
         for (int i = 0; i < thumbImage.length; ++i) {
             thumbImage[i].onAttachedToWindow();
@@ -4326,6 +4344,14 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 needInvalidate = true;
             }
 
+
+            if (materialYouBackgroundPaint != null && currentDialogFolderId == 0 && translationX == 0
+                    && cornerProgress == 0 && !isSelected && !collapsed && rightFragmentOpenedProgress == 0
+                    && (checkBox == null || checkBox.getProgress() == 0)) {
+                materialYouBackgroundPaint.setColor(isUnread() ? materialYouUnreadColor : materialYouBackgroundColor);
+                canvas.drawRoundRect(dp(5), dp(2), getMeasuredWidth() - dp(5), getMeasuredHeight() - dp(2),
+                        dp(17), dp(17), materialYouBackgroundPaint);
+            }
 
             if (drawNameLock) {
                 setDrawableBounds(Theme.dialogs_lockDrawable, nameLockLeft, nameLockTop);

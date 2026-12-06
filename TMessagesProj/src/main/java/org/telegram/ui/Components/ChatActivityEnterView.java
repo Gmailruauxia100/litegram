@@ -122,6 +122,7 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 import org.telegram.ui.recyclerview.ChatListItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
+import app.exteraless.appearance.MaterialYouColors;
 import app.exteraless.chats.LinkedCustomEmoji;
 import app.exteraless.components.ChatActivityEnterViewStaticIconView;
 
@@ -4918,6 +4919,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 updateAttachButtonTranslationX();
             }
         };
+        sendButton.materialYouStyle = parentFragment != null && parentFragment.usesMaterialYouComposer();
         sendButton.setVisibility(INVISIBLE);
         sendButton.setContentDescription(getString(R.string.Send));
         sendButton.setSoundEffectsEnabled(false);
@@ -20689,6 +20691,11 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         private boolean isNewDesignSendButton;
+        private boolean materialYouStyle;
+
+        private boolean usesTonalSendStyle() {
+            return materialYouStyle && starsPrice == 0 && !isInactive();
+        }
 
         public SendButton(Context context, int resId, Theme.ResourcesProvider resourcesProvider, boolean isNewDesignSendButton) {
             super(context);
@@ -20947,7 +20954,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             if (aiFxOn) aiFx.drawGlow(canvas, backgroundRect, backgroundPaint.getColor());
             if (isNewDesignSendButton) {
-                canvas.drawRoundRect(backgroundRect, dp(RADIUS), dp(RADIUS), backgroundPaint);
+                float radius = dp(usesTonalSendStyle() && !aiFxOn ? 14 : RADIUS);
+                canvas.drawRoundRect(backgroundRect, radius, radius, backgroundPaint);
             }
             if (aiFxOn) aiFx.drawUnder(canvas, backgroundRect, backgroundPaint.getColor());
 
@@ -21049,7 +21057,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
                 canvas.clipPath(path);
                 if (loadingShown > 0) {
-                    loadingPaint.setColor(0xFFFFFFFF);
+                    loadingPaint.setColor(usesTonalSendStyle() ? drawableColor : Color.WHITE);
                     loadingPaint.setAlpha((int) (0xFF * loadingShown));
                     final float R = dp(8.66f);
                     AndroidUtilities.rectTmp.set(right - w / 2.0f - R, cy - R, right - w / 2.0f + R, cy + R);
@@ -21223,7 +21231,16 @@ public class ChatActivityEnterView extends FrameLayout implements
         private int drawableColor, inactiveDrawableColor, drawableInverseColor;
 
         public void updateColors() {
-            int color = isNewDesignSendButton ? Color.WHITE : Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider);
+            int sendColor = Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider);
+            int fill = sendColor;
+            int color = isNewDesignSendButton ? Color.WHITE : sendColor;
+            if (usesTonalSendStyle()) {
+                fill = ColorUtils.blendARGB(MaterialYouColors.chatInputContainer(resourcesProvider), ColorUtils.setAlphaComponent(sendColor, 255), 0.30f);
+                color = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_messagePanelText, resourcesProvider), 255);
+                if (ColorUtils.calculateContrast(color, fill) < 4.5) {
+                    color = ColorUtils.calculateLuminance(fill) > 0.179 ? Color.BLACK : Color.WHITE;
+                }
+            }
             int c = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
             int inverseColor = Theme.getColor(Theme.key_chat_messagePanelVoicePressed, resourcesProvider);
             if (color != drawableColor || c != inactiveDrawableColor || inverseColor != drawableInverseColor) {
@@ -21235,7 +21252,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 drawableInverse.setColorFilter(new PorterDuffColorFilter(inverseColor, PorterDuff.Mode.SRC_IN));
             }
             if (isNewDesignSendButton) {
-                backgroundPaint.setColor(Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider));
+                backgroundPaint.setColor(fill);
             } else if (shouldDrawBackground()) {
                 backgroundPaint.setColor(getFillColor());
             } else {

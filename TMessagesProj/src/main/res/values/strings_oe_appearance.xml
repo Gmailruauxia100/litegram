@@ -121,7 +121,7 @@
     <string name="OEMainMenuDivider">Divider</string>
     <string name="OEMainMenuRemoveSettingsInfo">Settings cannot be hidden while the bottom navigation bar is disabled.</string>
     <string name="OEAppearanceNewLoadingStyle">Loading Indicators</string>
-    <string name="OEAppearanceNewChatHeaderStyle">Chat Header</string>
+    <string name="OEAppearanceNewChatHeaderStyle">Chat Header and Composer</string>
     <string name="OEAppearanceNewNavigationBarStyle">Navigation Bar</string>
     <string name="OEAppearanceM3ListItems">List Items</string>
     <string name="OEAppearanceMd3QrScanner">QR Code &amp; Scanner (MD3)</string>

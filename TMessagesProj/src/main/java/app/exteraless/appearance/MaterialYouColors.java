@@ -15,6 +15,16 @@ public final class MaterialYouColors {
         return role("surface_container_light", "surface_container_dark", tintSurface(provider, 0.06f), provider);
     }
 
+    public static int surfaceContainerHigh(Theme.ResourcesProvider provider) {
+        return role("surface_container_high_light", "surface_container_high_dark", tintSurface(provider, 0.11f), provider);
+    }
+
+    public static int chatInputContainer(Theme.ResourcesProvider provider) {
+        int panel = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_messagePanelBackground, provider), 255);
+        int text = Theme.getColor(Theme.key_chat_messagePanelText, provider);
+        return ColorUtils.blendARGB(panel, ColorUtils.setAlphaComponent(text, 255), 0.09f);
+    }
+
     public static int primaryContainer(Theme.ResourcesProvider provider) {
         return role("primary_container_light", "primary_container_dark", tintSurface(provider, 0.21f), provider);
     }

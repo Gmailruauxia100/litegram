@@ -4,6 +4,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -23,6 +24,8 @@ import org.telegram.ui.Components.blur3.BlurredBackgroundWithFadeDrawable;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.inset.InAppKeyboardInsetView;
 import org.telegram.ui.Components.inset.WindowInsetsProvider;
+
+import app.exteraless.appearance.MaterialYouColors;
 
 public class ChatInputViewsContainer extends FrameLayout implements Theme.Colorable {
     public static final int INPUT_BUBBLE_RADIUS = 22;
@@ -85,6 +88,16 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     public IslandDrawer aiGlowDrawer; // [AI-ALWAYS] subtle Night glint around the island while the AI rewrite runs
     public BlurredBackgroundDrawable blurredBackgroundDrawable;
     private BlurredBackgroundDrawable underKeyboardBackgroundDrawable;
+    private Paint materialYouInputPaint;
+    private Theme.ResourcesProvider materialYouResourcesProvider;
+
+    public void setMaterialYouInputBackground(Theme.ResourcesProvider resourcesProvider) {
+        materialYouResourcesProvider = resourcesProvider;
+        materialYouInputPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        materialYouInputPaint.setColor(MaterialYouColors.chatInputContainer(resourcesProvider));
+        invalidate();
+    }
+
     public void setInputIslandBubbleDrawable(BlurredBackgroundDrawable drawable) {
         blurredBackgroundDrawable = drawable;
         blurredBackgroundDrawable.setPadding(dp(7));
@@ -102,6 +115,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     /** also called on every theme update (Theme.Colorable) */
     @Override
     public void updateColors() {
+        if (materialYouInputPaint != null) {
+            materialYouInputPaint.setColor(MaterialYouColors.chatInputContainer(materialYouResourcesProvider));
+        }
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
         }
@@ -284,8 +300,14 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         tmpRect.offset(0, blurTop + (int) bubbleInputTranlationY);
 
         blurredBackgroundDrawable.setBounds(tmpRect);
-        if (drawInputBackground)
-            blurredBackgroundDrawable.draw(canvas);
+        if (drawInputBackground) {
+            if (materialYouInputPaint != null) {
+                materialYouInputPaint.setAlpha(blurredBackgroundDrawable.getAlpha());
+                canvas.drawPath(blurredBackgroundDrawable.getPath(), materialYouInputPaint);
+            } else {
+                blurredBackgroundDrawable.draw(canvas);
+            }
+        }
         if (dictationDrawer != null && drawInputBackground) { // [DICTATION] glow above the island's glass, under its content
             dictationDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
         }
@@ -359,7 +381,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.setAlpha((int) (alpha * inputBubbleExtraAlpha));
         }
-
+        if (materialYouInputPaint != null) {
+            invalidate();
+        }
     }
 
     private void checkDrawableBounds() {

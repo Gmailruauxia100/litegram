@@ -79,6 +79,7 @@ import org.telegram.ui.Stories.recorder.HintView2;
 import java.util.ArrayList;
 
 import app.exteraless.appearance.LocalPremiumFolderIcons;
+import app.exteraless.appearance.MaterialYouColors;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.NekoXConfig;
 import tw.nekomimi.nekogram.folder.FolderIconHelper;
@@ -393,16 +394,16 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
             }
             if (animateToKey < 0) {
                 if ((animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
-                    textPaint.setColor(ColorUtils.blendARGB(Theme.getColor(otherKey, resourcesProvider), Theme.getColor(key, resourcesProvider), animatingIndicatorProgress));
+                    textPaint.setColor(ColorUtils.blendARGB(getTabTextColor(otherKey), getTabTextColor(key), animatingIndicatorProgress));
                 } else {
-                    textPaint.setColor(Theme.getColor(key, resourcesProvider));
+                    textPaint.setColor(getTabTextColor(key));
                 }
             } else {
-                int color1 = Theme.getColor(key, resourcesProvider);
-                int color2 = Theme.getColor(animateToKey, resourcesProvider);
+                int color1 = getTabTextColor(key);
+                int color2 = getTabTextColor(animateToKey);
                 if ((animatingIndicator || manualScrollingToPosition != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
-                    int color3 = Theme.getColor(otherKey, resourcesProvider);
-                    int color4 = Theme.getColor(animateToOtherKey, resourcesProvider);
+                    int color3 = getTabTextColor(otherKey);
+                    int color4 = getTabTextColor(animateToOtherKey);
                     textPaint.setColor(ColorUtils.blendARGB(ColorUtils.blendARGB(color3, color4, animationValue), ColorUtils.blendARGB(color1, color2, animationValue), animatingIndicatorProgress));
                 } else {
                     textPaint.setColor(ColorUtils.blendARGB(color1, color2, animationValue));
@@ -964,6 +965,18 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
     private int scrollingToChild = -1;
     private final GradientDrawable selectorDrawable;
+    private Paint materialYouSelectorPaint;
+    private int materialYouSelectedText;
+
+    public void setMaterialYouStyle() {
+        materialYouSelectorPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        updateColors();
+    }
+
+    private int getTabTextColor(int key) {
+        return materialYouSelectorPaint != null && key == activeTextColorKey
+                ? materialYouSelectedText : Theme.getColor(key, resourcesProvider);
+    }
 
     private int tabLineColorKey = Theme.key_actionBarTabLine;
     private int activeTextColorKey = Theme.key_actionBarTabActiveText;
@@ -1730,8 +1743,11 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
     @Override
     protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
+        if (child == listView && materialYouSelectorPaint != null) {
+            drawSelector(canvas);
+        }
         boolean result = super.drawChild(canvas, child, drawingTime);
-        if (child == listView) {
+        if (child == listView && materialYouSelectorPaint == null) {
             drawSelector(canvas);
         }
         long newTime = SystemClock.elapsedRealtime();
@@ -1849,13 +1865,21 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
             final float add = additionalTabWidth / 2f;
 
-            final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);
             float internalPadding = FolderIconHelper.getTabInternalPadding();
-            float rad = AndroidUtilities.dpf2(com.exteragram.messenger.ExteraConfig.getPillRadius(14));
-            selectorDrawable.setCornerRadius(rad);
-            selectorDrawable.setBounds((int) (indicatorX - dp(internalPadding) - add), y, (int) (indicatorX + indicatorWidth + dp(internalPadding) + add), y + dp(28));
-            selectorDrawable.setAlpha(31);
-            selectorDrawable.draw(canvas);
+            float left = indicatorX - dp(internalPadding) - add;
+            float right = indicatorX + indicatorWidth + dp(internalPadding) + add;
+            int centerY = listView.getTop() + listView.getMeasuredHeight() / 2;
+            if (materialYouSelectorPaint != null) {
+                materialYouSelectorPaint.setAlpha((int) (255 * listView.getAlpha()));
+                canvas.drawRoundRect(left, centerY - dp(16), right, centerY + dp(16), dp(16), dp(16), materialYouSelectorPaint);
+            } else {
+                float radius = AndroidUtilities.dpf2(com.exteragram.messenger.ExteraConfig.getPillRadius(14));
+                selectorDrawable.setCornerRadius(radius);
+                int top = centerY - dp(14);
+                selectorDrawable.setBounds((int) left, top, (int) right, top + dp(28));
+                selectorDrawable.setAlpha(31);
+                selectorDrawable.draw(canvas);
+            }
             canvas.restore();
         }
     }
@@ -1886,6 +1910,11 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
     }
 
     public void updateColors() {
+        if (materialYouSelectorPaint != null) {
+            materialYouSelectorPaint.setColor(MaterialYouColors.secondaryContainer(resourcesProvider));
+            materialYouSelectedText = MaterialYouColors.onSecondaryContainer(resourcesProvider);
+            listView.invalidateViews();
+        }
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
         }

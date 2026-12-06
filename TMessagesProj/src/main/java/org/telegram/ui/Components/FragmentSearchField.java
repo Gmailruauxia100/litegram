@@ -44,6 +44,7 @@ import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 
 import java.util.ArrayList;
 
+import app.exteraless.appearance.MaterialYouColors;
 import me.vkryl.android.AnimatorUtils;
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
@@ -79,6 +80,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     private boolean closeButtonForcedVisible;
     public final EditTextBoldCursor editText;
     private BlurredBackgroundDrawable blurredBackgroundDrawable;
+    private boolean materialYouStyle;
 
     public FragmentSearchField(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
@@ -198,6 +200,12 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
 
     private Drawable bg;
 
+    public void setMaterialYouStyle() {
+        materialYouStyle = true;
+        editText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        updateColors();
+    }
+
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         canvas.save();
@@ -229,6 +237,9 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     }
 
     public void setBlurredBackgroundVisibility(float visibility) {
+        if (materialYouStyle) {
+            return;
+        }
         final int alpha = (int) (255 * visibility);
         boolean changed = false;
         if (blurredBackgroundDrawable != null) {
@@ -288,13 +299,17 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     @Override
     public void updateColors() {
         final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
-        bg = isSectionBackground ?
-            Theme.createRoundRectDrawableShadowed(dp(20), getThemedColor(Theme.key_windowBackgroundWhite)) :
-            Theme.createRoundRectDrawable(dp(20), isWhiteBackground ? getThemedColor(Theme.key_windowBackgroundWhite) : getThemedColor(Theme.key_windowBackgroundWhiteBlackText, isDark ? 0.07f : 0.05f));
+        if (materialYouStyle) {
+            bg = Theme.createRoundRectDrawable(dp(24), MaterialYouColors.surfaceContainerHigh(resourcesProvider));
+        } else if (isSectionBackground) {
+            bg = Theme.createRoundRectDrawableShadowed(dp(20), getThemedColor(Theme.key_windowBackgroundWhite));
+        } else {
+            bg = Theme.createRoundRectDrawable(dp(20), isWhiteBackground ? getThemedColor(Theme.key_windowBackgroundWhite) : getThemedColor(Theme.key_windowBackgroundWhiteBlackText, isDark ? 0.07f : 0.05f));
+        }
         searchIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
         closeIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);
         closeIcon.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1, dp(17)));
-        editText.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.5f));
+        editText.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, materialYouStyle ? 0.72f : 0.5f));
         editText.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         editText.setCursorColor(getThemedColor(Theme.key_groupcreate_cursor));
         if (blurredBackgroundDrawable != null) {
@@ -324,6 +339,9 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     public void addColorKeys(HashSet<Integer> colors) {
         colors.add(Theme.key_windowBackgroundWhite);
         colors.add(Theme.key_windowBackgroundWhiteBlackText);
+        if (materialYouStyle) {
+            colors.add(Theme.key_windowBackgroundWhiteBlueText);
+        }
         colors.add(Theme.key_listSelector);
         colors.add(Theme.key_groupcreate_cursor);
     }

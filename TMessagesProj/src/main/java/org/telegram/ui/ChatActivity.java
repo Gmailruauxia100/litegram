@@ -5296,6 +5296,9 @@ public class ChatActivity extends BaseFragment implements
         chatInputViewsContainer.setWindowInsetsProvider(windowInsetsStateHolder);
         chatInputViewsContainer.setInputIslandBubbleDrawable(
             glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
+        if (usesMaterialYouComposer()) {
+            chatInputViewsContainer.setMaterialYouInputBackground(themeDelegate);
+        }
         chatInputViewsContainer.setUnderKeyboardBackgroundDrawable(
             glassBackgroundDrawableFactoryFrosted.create(chatInputViewsContainer, blurredBackgroundColorProvider));
 
@@ -39752,6 +39755,10 @@ public class ChatActivity extends BaseFragment implements
 
     public boolean isFeedSearch() {
         return chatMode == MODE_SEARCH && searchType == FeedMessageUtils.SEARCH_TYPE_FEED;
+    }
+
+    public boolean usesMaterialYouComposer() {
+        return chatMode == MODE_DEFAULT && AppearanceConfig.newChatHeaderStyle();
     }
 
     private FeedChatIntegration feedIntegration() {
