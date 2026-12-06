@@ -102,11 +102,11 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
     private final Map<String, List<String>> updatesContainerHooks = new ConcurrentHashMap<>();
 
     private final Map<String, Integer> hookPriorities = new ConcurrentHashMap<>();
-    private final HookTargetCache sendTargetsCache = new HookTargetCache();
-    private final HookTargetCache requestTargetsCache = new HookTargetCache();
+    private final HookTargetCache sendTargetsCache = new HookTargetCache(ignored -> byPriority(new HashMap<>(sendMessageHooks)));
+    private final HookTargetCache requestTargetsCache = new HookTargetCache(this::resolveRequestHookTargets);
     private final Map<String, String> metadataJsonCache = new ConcurrentHashMap<>();
-    private final HookTargetCache updateTargetsCache = new HookTargetCache();
-    private final HookTargetCache updatesTargetsCache = new HookTargetCache();
+    private final HookTargetCache updateTargetsCache = new HookTargetCache(name -> resolveHookTargets(name, updateHooks));
+    private final HookTargetCache updatesTargetsCache = new HookTargetCache(name -> resolveHookTargets(name, updatesContainerHooks));
 
     private final List<MenuItemRecord> menuItems = Collections.synchronizedList(new ArrayList<>());
     /** Слушатель открытого экрана настроек плагина. */
@@ -2075,7 +2075,7 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
         if (sendMessageHooks.isEmpty() || !PythonPluginsEngine.getInstance().isStarted()) {
             return HookResult.DEFAULT;
         }
-        List<String> sorted = sendTargetsCache.get("send", () -> byPriority(new HashMap<>(sendMessageHooks)));
+        List<String> sorted = sendTargetsCache.get("send");
         HookResult last = HookResult.DEFAULT;
         for (String pluginId : sorted) {
             Plugin p = getPlugin(pluginId);
@@ -2167,7 +2167,7 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
     }
 
     private List<String> findRequestHookTargets(String requestName) {
-        return requestTargetsCache.get(requestName, () -> resolveRequestHookTargets(requestName));
+        return requestTargetsCache.get(requestName);
     }
 
     // ---------- хуки апдейтов ----------
@@ -2182,7 +2182,7 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
 
     /** Одиночный апдейт из MessagesController.processUpdateArray. CANCEL = не обрабатывать. */
     public HookResult executeOnUpdateHook(int account, String updateName, Object update) {
-        List<String> targets = updateTargetsCache.get(updateName, () -> resolveHookTargets(updateName, updateHooks));
+        List<String> targets = updateTargetsCache.get(updateName);
         if (targets.isEmpty() || !PythonPluginsEngine.getInstance().isStarted()) {
             return HookResult.DEFAULT;
         }
@@ -2213,7 +2213,7 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
 
     /** Контейнер апдейтов из MessagesController.processUpdates. CANCEL = не обрабатывать. */
     public HookResult executeOnUpdatesHook(int account, String containerName, Object updates) {
-        List<String> targets = updatesTargetsCache.get(containerName, () -> resolveHookTargets(containerName, updatesContainerHooks));
+        List<String> targets = updatesTargetsCache.get(containerName);
         if (targets.isEmpty() || !PythonPluginsEngine.getInstance().isStarted()) {
             return HookResult.DEFAULT;
         }

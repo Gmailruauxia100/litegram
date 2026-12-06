@@ -4,13 +4,19 @@ import java.util.Collections;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Supplier;
+import java.util.function.Function;
 
 final class HookTargetCache {
     private static final int MAX_NAMES = 512;
     private volatile ConcurrentHashMap<String, List<String>> entries = new ConcurrentHashMap<>();
 
-    List<String> get(String name, Supplier<List<String>> resolve) {
+    private final Function<String, List<String>> resolver;
+
+    HookTargetCache(Function<String, List<String>> resolver) {
+        this.resolver = resolver;
+    }
+
+    List<String> get(String name) {
         if (name == null) {
             return Collections.emptyList();
         }
@@ -29,7 +35,8 @@ final class HookTargetCache {
                 current = new ConcurrentHashMap<>();
                 entries = current;
             }
-            found = Collections.unmodifiableList(new ArrayList<>(resolve.get()));
+            List<String> resolved = resolver.apply(name);
+            found = resolved.isEmpty() ? Collections.emptyList() : Collections.unmodifiableList(new ArrayList<>(resolved));
             current.put(name, found);
             return found;
         }
