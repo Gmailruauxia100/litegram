@@ -33,6 +33,8 @@ public final class TrafficPolicy {
     private static final long RECONNECT_LIMIT_MS = 8_000;
     private static final long RECONNECT_RECOVERY_MS = 5_000;
     private static final long PROBE_TIMEOUT_RECOVERY_MS = 30_000;
+    private static final long BANDWIDTH_VALID_MS = 6 * 60_000;
+    private static final long PING_VALID_MS = 60_000;
 
     private static final TrafficPolicy INSTANCE = new TrafficPolicy();
 
@@ -41,11 +43,11 @@ public final class TrafficPolicy {
     }
 
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
-    private final Signal bandwidth = new Signal();
-    private final Signal ping = new Signal();
+    private final Signal bandwidth = new Signal(Mode.ECO, BANDWIDTH_VALID_MS);
+    private final Signal ping = new Signal(Mode.FULL, PING_VALID_MS);
     private final TelegramSpeedProbe speedProbe = new TelegramSpeedProbe();
 
-    private volatile Mode current = Mode.FULL;
+    private volatile Mode current = Mode.ECO;
     private Mode manual = Mode.FULL;
     private boolean auto = true;
     private boolean initialized;
@@ -84,7 +86,7 @@ public final class TrafficPolicy {
         thresholdLiteKbps = Math.max(1, prefs.getInt("litegram_traffic_th_lite", 1000));
         thresholdEcoKbps = Math.max(thresholdLiteKbps, prefs.getInt("litegram_traffic_th_eco", 5000));
         thresholdFullKbps = Math.max(thresholdEcoKbps, prefs.getInt("litegram_traffic_th_full", 10000));
-        setCurrent(auto ? Mode.FULL : manual);
+        setCurrent(auto ? bandwidth.mode : manual);
         initialized = true;
         NetworkProfiler.getInstance().setListener(this::onNetworkSample);
         NetworkProfiler.getInstance().start();
@@ -95,6 +97,7 @@ public final class TrafficPolicy {
     }
 
     private synchronized void onNetworkSample(NetworkProfiler profiler) {
+        long now = SystemClock.elapsedRealtime();
         var observations = profiler.getObservations();
         if (generation != observations.generation()) {
             generation = observations.generation();
@@ -106,25 +109,26 @@ public final class TrafficPolicy {
             reconnectGuardUntil = 0;
             probeGuardUntil = 0;
         }
+        bandwidth.expire(now);
+        ping.expire(now);
         if (observations.transfer() != null && lastTransfer != observations.transfer()) {
             if (observations.previousTransfer() != null && lastTransfer != observations.previousTransfer()) {
-                observeBandwidth(observations.previousTransfer());
+                bandwidth.observe(bandwidthMode(observations.previousTransfer().value()), now);
             }
             lastTransfer = observations.transfer();
-            observeBandwidth(lastTransfer);
+            bandwidth.observe(bandwidthMode(lastTransfer.value()), now);
         }
         if (observations.ping() != null && observations.ping() != lastPing) {
             lastPing = observations.ping();
             double pingMs = lastPing.value();
             if (pingMs >= (ping.mode == Mode.LITE ? 1_100 : 1_400)) {
-                ping.observe(Mode.LITE);
+                ping.observe(Mode.LITE, now);
             } else if (pingMs >= (ping.mode == Mode.FULL ? 700 : 500)) {
-                ping.observe(Mode.ECO);
+                ping.observe(Mode.ECO, now);
             } else {
-                ping.observe(Mode.FULL);
+                ping.observe(Mode.FULL, now);
             }
         }
-        long now = SystemClock.elapsedRealtime();
         if (profiler.isConnected() && ConnectionsManager.isSelectedAccountConnecting()) {
             if (connectingSince < 0) {
                 connectingSince = now;
@@ -143,19 +147,15 @@ public final class TrafficPolicy {
         if (result != lastProbe) {
             lastProbe = result;
             if (result.status() == TelegramSpeedProbe.Status.READY) {
-                bandwidth.confirm(bandwidthMode(result.kbps()));
+                bandwidth.confirm(bandwidthMode(result.kbps()), now);
                 probeGuardUntil = 0;
             } else if (result.status() == TelegramSpeedProbe.Status.TIMED_OUT && auto) {
                 probeGuardUntil = now + PROBE_TIMEOUT_RECOVERY_MS;
             }
         }
-        if (auto && profiler.isConnected()) {
-            setCurrent(automaticMode(now));
+        if (auto) {
+            setCurrent(automaticMode(now, profiler.isConnected()));
         }
-    }
-
-    private void observeBandwidth(NetworkProfiler.Observation observation) {
-        bandwidth.observe(bandwidthMode(observation.value()));
     }
 
     private Mode bandwidthMode(double kbps) {
@@ -171,7 +171,10 @@ public final class TrafficPolicy {
         return Mode.TEXT;
     }
 
-    private Mode automaticMode(long now) {
+    private Mode automaticMode(long now, boolean connected) {
+        if (!connected) {
+            return Mode.TEXT;
+        }
         Mode connectionMode = now < Math.max(reconnectGuardUntil, probeGuardUntil) ? Mode.LITE : ping.mode;
         return connectionMode.ordinal() > bandwidth.mode.ordinal() ? connectionMode : bandwidth.mode;
     }
@@ -211,7 +214,7 @@ public final class TrafficPolicy {
             manual = current;
         }
         saveSelection();
-        setCurrent(enabled ? automaticMode(SystemClock.elapsedRealtime()) : manual);
+        setCurrent(enabled ? automaticMode(SystemClock.elapsedRealtime(), NetworkProfiler.getInstance().isConnected()) : manual);
     }
 
     public synchronized void setManualMode(Mode mode) {
@@ -245,23 +248,42 @@ public final class TrafficPolicy {
     }
 
     private static final class Signal {
-        Mode mode = Mode.FULL;
+        final Mode fallback;
+        final long validFor;
+        Mode mode;
         Mode candidate;
+        long validUntil;
+
+        Signal(Mode fallback, long validFor) {
+            this.fallback = fallback;
+            this.validFor = validFor;
+            mode = fallback;
+        }
 
         void reset() {
-            confirm(Mode.FULL);
+            mode = fallback;
+            candidate = null;
+            validUntil = 0;
         }
 
-        void confirm(Mode confirmed) {
+        void expire(long now) {
+            if (validUntil != 0 && now >= validUntil) {
+                reset();
+            }
+        }
+
+        void confirm(Mode confirmed, long now) {
             mode = confirmed;
             candidate = null;
+            validUntil = now + validFor;
         }
 
-        void observe(Mode next) {
+        void observe(Mode next, long now) {
+            validUntil = now + validFor;
             if (next == mode) {
                 candidate = null;
-            } else if (next == candidate) {
-                confirm(next);
+            } else if (next.ordinal() > mode.ordinal() || next == candidate) {
+                confirm(next, now);
             } else {
                 candidate = next;
             }

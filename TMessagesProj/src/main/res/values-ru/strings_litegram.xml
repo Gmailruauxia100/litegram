@@ -18,7 +18,10 @@
     <string name="LitegramTrafficKbps">%1$d кбит/с</string>
     <string name="LitegramTrafficProbe">Проверить скорость</string>
     <string name="LitegramTrafficProbeRunning">Замер…</string>
-    <string name="LitegramTrafficProbeUnavailable">Нет результата</string>
+    <string name="LitegramTrafficProbeWaiting">Ожидание Telegram</string>
+    <string name="LitegramTrafficProbeSending">Ждём отправки сообщений</string>
+    <string name="LitegramTrafficProbeNoSample">Нет подходящего фото</string>
+    <string name="LitegramTrafficProbeUnavailable">Сбой загрузки</string>
     <string name="LitegramTrafficProbeTimeout">Тайм-аут</string>
     <string name="LitegramTrafficTelegramConnection">Связь с Telegram</string>
     <string name="LitegramTrafficReconnect">Переподключиться</string>

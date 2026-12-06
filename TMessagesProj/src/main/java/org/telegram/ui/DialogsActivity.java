@@ -3186,7 +3186,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             @Override
             protected int getSingleLineTitleSize() {
                 return usesMaterialYouDialogList() && getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE
-                        ? 24 : super.getSingleLineTitleSize();
+                        ? 22 : super.getSingleLineTitleSize();
             }
 
             @Override
@@ -3388,8 +3388,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         // openExtera: полоса пилюль в строке поиска, вся логика — в PillStackController
         app.exteraless.pillstack.PillStackController.attach(fragmentSearchField, fragmentSearchField.editText);
         final boolean materialYouDialogList = usesMaterialYouDialogList();
-        int searchVerticalInset = materialYouDialogList ? dp(2) : dp(4);
-        fragmentSearchField.setPadding(dp(4), searchVerticalInset, dp(4), searchVerticalInset);
+        fragmentSearchField.setPadding(dp(4), dp(4), dp(4), dp(4));
         if (materialYouDialogList) {
             fragmentSearchField.setMaterialYouStyle();
         }
@@ -7131,7 +7130,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         return initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect && folderId == 0 && communityId == 0;
     }
 
-    public boolean usesMaterialYouDialogList() {
+    private boolean usesMaterialYouDialogList() {
         return isMainFolderList() && !inPreviewMode && AppearanceConfig.m3ListItems();
     }
 

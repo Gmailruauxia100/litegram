@@ -122,7 +122,6 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 import org.telegram.ui.recyclerview.ChatListItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
-import app.exteraless.appearance.MaterialYouColors;
 import app.exteraless.chats.LinkedCustomEmoji;
 import app.exteraless.components.ChatActivityEnterViewStaticIconView;
 
@@ -20693,7 +20692,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         private boolean isNewDesignSendButton;
         private boolean materialYouStyle;
 
-        private boolean usesTonalSendStyle() {
+        private boolean usesMaterialYouSendStyle() {
             return materialYouStyle && starsPrice == 0 && !isInactive();
         }
 
@@ -20954,8 +20953,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             if (aiFxOn) aiFx.drawGlow(canvas, backgroundRect, backgroundPaint.getColor());
             if (isNewDesignSendButton) {
-                float radius = dp(usesTonalSendStyle() && !aiFxOn ? 14 : RADIUS);
-                canvas.drawRoundRect(backgroundRect, radius, radius, backgroundPaint);
+                canvas.drawRoundRect(backgroundRect, dp(RADIUS), dp(RADIUS), backgroundPaint);
             }
             if (aiFxOn) aiFx.drawUnder(canvas, backgroundRect, backgroundPaint.getColor());
 
@@ -21057,7 +21055,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
                 canvas.clipPath(path);
                 if (loadingShown > 0) {
-                    loadingPaint.setColor(usesTonalSendStyle() ? drawableColor : Color.WHITE);
+                    loadingPaint.setColor(usesMaterialYouSendStyle() ? drawableColor : Color.WHITE);
                     loadingPaint.setAlpha((int) (0xFF * loadingShown));
                     final float R = dp(8.66f);
                     AndroidUtilities.rectTmp.set(right - w / 2.0f - R, cy - R, right - w / 2.0f + R, cy + R);
@@ -21234,8 +21232,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             int sendColor = Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider);
             int fill = sendColor;
             int color = isNewDesignSendButton ? Color.WHITE : sendColor;
-            if (usesTonalSendStyle()) {
-                fill = ColorUtils.blendARGB(MaterialYouColors.chatInputContainer(resourcesProvider), ColorUtils.setAlphaComponent(sendColor, 255), 0.30f);
+            if (usesMaterialYouSendStyle()) {
+                fill = ColorUtils.setAlphaComponent(sendColor, 255);
                 color = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_messagePanelText, resourcesProvider), 255);
                 if (ColorUtils.calculateContrast(color, fill) < 4.5) {
                     color = ColorUtils.calculateLuminance(fill) > 0.179 ? Color.BLACK : Color.WHITE;

@@ -177,8 +177,9 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
             policy.getSpeedProbe().startManual();
             listAdapter.notifyItemChanged(probeRow);
         } else if (position == reconnectRow) {
+            NetworkProfiler.getInstance().resetConnectionMeasurements();
             getConnectionsManager().retryTelegramConnection();
-            listAdapter.notifyItemChanged(connectionRow);
+            listAdapter.notifyItemRangeChanged(probeRow, connectionRow - probeRow + 1);
         } else if (position == autoRow) {
             policy.setAutoEnabled(!policy.isAutoEnabled());
             listAdapter.notifyItemRangeChanged(modeRow, 2);
@@ -356,6 +357,9 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
                     case IDLE -> "";
                     case RUNNING -> getString(R.string.LitegramTrafficProbeRunning);
                     case READY -> formatString(R.string.LitegramTrafficKbps, result.kbps());
+                    case WAITING_FOR_TELEGRAM -> getString(R.string.LitegramTrafficProbeWaiting);
+                    case SENDING_TEXT -> getString(R.string.LitegramTrafficProbeSending);
+                    case NO_SAMPLE -> getString(R.string.LitegramTrafficProbeNoSample);
                     case UNAVAILABLE -> getString(R.string.LitegramTrafficProbeUnavailable);
                     case TIMED_OUT -> getString(R.string.LitegramTrafficProbeTimeout);
                 };

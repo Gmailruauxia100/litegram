@@ -1871,7 +1871,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
             int centerY = listView.getTop() + listView.getMeasuredHeight() / 2;
             if (materialYouSelectorPaint != null) {
                 materialYouSelectorPaint.setAlpha((int) (255 * listView.getAlpha()));
-                canvas.drawRoundRect(left, centerY - dp(16), right, centerY + dp(16), dp(16), dp(16), materialYouSelectorPaint);
+                canvas.drawRoundRect(left, centerY - dp(14), right, centerY + dp(14), dp(14), dp(14), materialYouSelectorPaint);
             } else {
                 float radius = AndroidUtilities.dpf2(com.exteragram.messenger.ExteraConfig.getPillRadius(14));
                 selectorDrawable.setCornerRadius(radius);

@@ -300,7 +300,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     public void updateColors() {
         final boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
         if (materialYouStyle) {
-            bg = Theme.createRoundRectDrawable(dp(24), MaterialYouColors.surfaceContainerHigh(resourcesProvider));
+            bg = Theme.createRoundRectDrawable(dp(20), MaterialYouColors.surfaceContainer(resourcesProvider));
         } else if (isSectionBackground) {
             bg = Theme.createRoundRectDrawableShadowed(dp(20), getThemedColor(Theme.key_windowBackgroundWhite));
         } else {

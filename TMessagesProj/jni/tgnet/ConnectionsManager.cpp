@@ -3083,6 +3083,7 @@ void ConnectionsManager::processRequestQueue(uint32_t connectionTypes, uint32_t 
                 std::vector<std::unique_ptr<NetworkMessage>> array;
                 array.push_back(std::unique_ptr<NetworkMessage>(networkMessage));
                 sendMessagesToConnectionWithConfirmation(array, connection, false);
+                request->onWriteToSocket();
                 break;
             }
             default:

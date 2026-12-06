@@ -18,7 +18,10 @@
     <string name="LitegramTrafficKbps">%1$d kbps</string>
     <string name="LitegramTrafficProbe">Test Telegram speed</string>
     <string name="LitegramTrafficProbeRunning">Testing…</string>
-    <string name="LitegramTrafficProbeUnavailable">No result</string>
+    <string name="LitegramTrafficProbeWaiting">Waiting for Telegram</string>
+    <string name="LitegramTrafficProbeSending">Messages pending</string>
+    <string name="LitegramTrafficProbeNoSample">No suitable photo</string>
+    <string name="LitegramTrafficProbeUnavailable">Download failed</string>
     <string name="LitegramTrafficProbeTimeout">Timed out</string>
     <string name="LitegramTrafficTelegramConnection">Telegram connection</string>
     <string name="LitegramTrafficReconnect">Reconnect</string>
