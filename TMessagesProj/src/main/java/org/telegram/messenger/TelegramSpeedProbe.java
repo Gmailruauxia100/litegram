@@ -39,6 +39,10 @@ public final class TelegramSpeedProbe {
         return result;
     }
 
+    void scheduleConfirmation(long now) {
+        nextAutomaticAt = Math.min(nextAutomaticAt, now + MIN_AUTO_INTERVAL_MS);
+    }
+
     public void startManual() {
         NetworkProfiler profiler = NetworkProfiler.getInstance();
         updateRoute(profiler);

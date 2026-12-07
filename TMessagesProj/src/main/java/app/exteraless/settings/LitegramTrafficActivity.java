@@ -39,7 +39,7 @@ import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements TrafficPolicy.Listener {
 
     private static final int TYPE_TABS = 100;
-    private static final int TYPE_SPEED = 101;
+    private int speedHeader, connectionHeader, usageHeader, diagnosticHeader, logRow;
 
     private final TrafficPolicy policy = TrafficPolicy.getInstance();
     private final Handler tickerHandler = new Handler(Looper.getMainLooper());
@@ -101,16 +101,21 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
         tabsRow = addRow();
         modeRow = autoRow = probeRow = reconnectRow = -1;
         if (showingSpeed) {
+            speedHeader = addRow();
             speedRow = addRow("litegramTrafficSpeed");
-            probeRow = addRow("litegramTrafficProbe");
-            connectionRow = addRow("litegramTrafficTelegramConnection");
-            reconnectRow = addRow("litegramTrafficReconnect");
             averageRow = addRow("litegramTrafficAverage");
-            latencyRow = addRow("litegramTrafficLatency");
+            probeRow = addRow("litegramTrafficProbe");
+            connectionHeader = addRow();
             networkRow = addRow("litegramTrafficNetwork");
+            connectionRow = addRow("litegramTrafficTelegramConnection");
+            latencyRow = addRow("litegramTrafficLatency");
             linkHintRow = addRow("litegramTrafficLinkHint");
+            reconnectRow = addRow("litegramTrafficReconnect");
+            usageHeader = addRow();
             sessionRow = addRow("litegramTrafficSession");
             totalRow = addRow("litegramTrafficTotal");
+            diagnosticHeader = addRow();
+            logRow = addRow("litegramTrafficLog");
         } else {
             modeRow = addRow("litegramTrafficMode");
             autoRow = addRow("litegramTrafficAuto");
@@ -173,10 +178,20 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
 
     @Override
     protected void onItemClick(View view, int position, float x, float y) {
-        if (position == probeRow) {
+        if (showingSpeed && position == logRow) {
+            String report = policy.diagnosticReport();
+            AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+            builder.setTitle(getString(R.string.LitegramTrafficLog));
+            builder.setMessage(report);
+            builder.setPositiveButton(getString(R.string.Copy), (dialog, which) -> AndroidUtilities.addToClipboard(report));
+            builder.setNegativeButton(getString(R.string.Close), null);
+            showDialog(builder.create());
+        } else if (position == probeRow) {
+            policy.logDiagnostic("manual test");
             policy.getSpeedProbe().startManual();
             listAdapter.notifyItemChanged(probeRow);
         } else if (position == reconnectRow) {
+            policy.logDiagnostic("manual reconnect");
             NetworkProfiler.getInstance().resetConnectionMeasurements();
             getConnectionsManager().retryTelegramConnection();
             listAdapter.notifyItemRangeChanged(probeRow, connectionRow - probeRow + 1);
@@ -270,42 +285,6 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
         }
     }
 
-    private class TrafficSpeedCell extends FrameLayout {
-        private final LinearLayout panel;
-        private final TextView label;
-        private final TextView value;
-
-        TrafficSpeedCell(Context context) {
-            super(context);
-            setTag(RecyclerListView.TAG_NOT_SECTION);
-            setPadding(dp(16), dp(4), dp(16), dp(8));
-            panel = new LinearLayout(context);
-            panel.setOrientation(LinearLayout.VERTICAL);
-            panel.setPadding(dp(20), dp(16), dp(20), dp(18));
-            addView(panel, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-            label = new TextView(context);
-            label.setText(getString(R.string.LitegramTrafficSpeed));
-            label.setTextSize(14);
-            label.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
-            panel.addView(label, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-            value = new TextView(context);
-            value.setTextSize(34);
-            value.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
-            panel.addView(value, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        }
-
-        void bind() {
-            Theme.ResourcesProvider provider = getResourceProvider();
-            panel.setBackground(Theme.createRoundRectDrawable(dp(24), MaterialYouColors.primaryContainer(provider)));
-            int textColor = MaterialYouColors.onPrimaryContainer(provider);
-            label.setTextColor(textColor);
-            value.setTextColor(textColor);
-            value.setText(speed(NetworkProfiler.getInstance().getSpeedBps()));
-        }
-    }
-
     private class ListAdapter extends BaseListAdapter {
 
         ListAdapter(Context context) {
@@ -317,8 +296,6 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
             View view;
             if (viewType == TYPE_TABS) {
                 view = new TrafficTabs(parent.getContext());
-            } else if (viewType == TYPE_SPEED) {
-                view = new TrafficSpeedCell(parent.getContext());
             } else {
                 return super.onCreateViewHolder(parent, viewType);
             }
@@ -331,8 +308,11 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {
             if (position == tabsRow) {
                 ((TrafficTabs) holder.itemView).bind();
-            } else if (showingSpeed && position == speedRow) {
-                ((TrafficSpeedCell) holder.itemView).bind();
+            } else if (holder.getItemViewType() == TYPE_HEADER) {
+                int title = position == speedHeader ? R.string.LitegramTrafficSpeedTab
+                        : position == connectionHeader ? R.string.LitegramTrafficConnectionGroup
+                        : position == usageHeader ? R.string.LitegramTrafficUsageGroup : R.string.LitegramTrafficDiagnostics;
+                ((tw.nekomimi.nekogram.ui.cells.HeaderCell) holder.itemView).setText(getString(title));
             } else if (position == autoRow) {
                 ((TextCheckCell) holder.itemView).setTextAndCheck(getString(R.string.LitegramTrafficAuto),
                         policy.isAutoEnabled(), false);
@@ -349,8 +329,14 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
             NetworkProfiler profiler = NetworkProfiler.getInstance();
             int label;
             String value;
-            cell.setEnabled(position == reconnectRow || isProbeAvailable(position));
-            if (position == probeRow) {
+            cell.setEnabled(position == logRow || position == reconnectRow || isProbeAvailable(position));
+            if (position == speedRow) {
+                label = R.string.LitegramTrafficSpeed;
+                value = speed(profiler.getSpeedBps());
+            } else if (position == logRow) {
+                label = R.string.LitegramTrafficLog;
+                value = "";
+            } else if (position == probeRow) {
                 label = R.string.LitegramTrafficProbe;
                 var result = policy.getSpeedProbe().getResult();
                 value = switch (result.status()) {
@@ -406,14 +392,22 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
                 }
                 value = direction(rx, tx);
             }
-            cell.setTextAndValue(getString(label), value, position != totalRow);
+            cell.setTextAndValue(getString(label), value, position != probeRow && position != reconnectRow && position != totalRow && position != logRow);
         }
 
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
             return position >= 0 && (position == autoRow || position == modeRow && !policy.isAutoEnabled()
-                    || position == reconnectRow || isProbeAvailable(position));
+                    || showingSpeed && position == logRow || position == reconnectRow || isProbeAvailable(position));
+        }
+
+        @Override
+        protected boolean cardConnected(int posA, int posB) {
+            if (showingSpeed && getItemViewType(Math.max(posA, posB)) == TYPE_HEADER) {
+                return false;
+            }
+            return super.cardConnected(posA, posB);
         }
 
         private boolean isProbeAvailable(int position) {
@@ -425,8 +419,8 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
             if (position == tabsRow) {
                 return TYPE_TABS;
             }
-            if (showingSpeed && position == speedRow) {
-                return TYPE_SPEED;
+            if (showingSpeed && (position == speedHeader || position == connectionHeader || position == usageHeader || position == diagnosticHeader)) {
+                return TYPE_HEADER;
             }
             return position == autoRow ? TYPE_CHECK : position == modeRow ? TYPE_TEXT : TYPE_SETTINGS;
         }

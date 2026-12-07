@@ -25,4 +25,8 @@
     <string name="LitegramTrafficProbeTimeout">Тайм-аут</string>
     <string name="LitegramTrafficTelegramConnection">Связь с Telegram</string>
     <string name="LitegramTrafficReconnect">Переподключиться</string>
+    <string name="LitegramTrafficConnectionGroup">Соединение</string>
+    <string name="LitegramTrafficUsageGroup">Расход трафика</string>
+    <string name="LitegramTrafficDiagnostics">Диагностика</string>
+    <string name="LitegramTrafficLog">Журнал событий</string>
 </resources>

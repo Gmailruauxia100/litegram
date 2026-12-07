@@ -25,4 +25,8 @@
     <string name="LitegramTrafficProbeTimeout">Timed out</string>
     <string name="LitegramTrafficTelegramConnection">Telegram connection</string>
     <string name="LitegramTrafficReconnect">Reconnect</string>
+    <string name="LitegramTrafficConnectionGroup">Connection</string>
+    <string name="LitegramTrafficUsageGroup">Data usage</string>
+    <string name="LitegramTrafficDiagnostics">Diagnostics</string>
+    <string name="LitegramTrafficLog">Event log</string>
 </resources>

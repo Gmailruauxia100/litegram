@@ -48,6 +48,20 @@ public final class TrafficPolicy {
     private final TelegramSpeedProbe speedProbe = new TelegramSpeedProbe();
 
     private volatile Mode current = Mode.ECO;
+    private final java.util.ArrayDeque<String> diagnostics = new java.util.ArrayDeque<>();
+
+    public synchronized void logDiagnostic(String event) {
+        if (diagnostics.size() >= 120) {
+            diagnostics.removeFirst();
+        }
+        diagnostics.addLast(android.text.format.DateFormat.format("HH:mm:ss", System.currentTimeMillis()) + " " + event);
+    }
+
+    public synchronized String diagnosticReport() {
+        return "Auto=" + auto + " mode=" + current + " thresholds(kbps)=" + thresholdLiteKbps + "/"
+                + thresholdEcoKbps + "/" + thresholdFullKbps + "\n" + android.text.TextUtils.join("\n", diagnostics);
+    }
+
     private Mode manual = Mode.FULL;
     private boolean auto = true;
     private boolean initialized;
@@ -101,6 +115,7 @@ public final class TrafficPolicy {
         var observations = profiler.getObservations();
         if (generation != observations.generation()) {
             generation = observations.generation();
+            logDiagnostic("route=" + generation + " network=" + profiler.getNetworkName());
             bandwidth.reset();
             ping.reset();
             lastTransfer = null;
@@ -113,14 +128,15 @@ public final class TrafficPolicy {
         ping.expire(now);
         if (observations.transfer() != null && lastTransfer != observations.transfer()) {
             if (observations.previousTransfer() != null && lastTransfer != observations.previousTransfer()) {
-                bandwidth.observe(bandwidthMode(observations.previousTransfer().value()), now);
+                observeSpeed(observations.previousTransfer().value(), false, now);
             }
             lastTransfer = observations.transfer();
-            bandwidth.observe(bandwidthMode(lastTransfer.value()), now);
+            observeSpeed(lastTransfer.value(), false, now);
         }
         if (observations.ping() != null && observations.ping() != lastPing) {
             lastPing = observations.ping();
             double pingMs = lastPing.value();
+            logDiagnostic("ping=" + Math.round(pingMs) + " ms");
             if (pingMs >= (ping.mode == Mode.LITE ? 1_100 : 1_400)) {
                 ping.observe(Mode.LITE, now);
             } else if (pingMs >= (ping.mode == Mode.FULL ? 700 : 500)) {
@@ -146,8 +162,9 @@ public final class TrafficPolicy {
         var result = speedProbe.getResult();
         if (result != lastProbe) {
             lastProbe = result;
+            logDiagnostic("probe=" + result.status() + " kbps=" + result.kbps());
             if (result.status() == TelegramSpeedProbe.Status.READY) {
-                bandwidth.confirm(bandwidthMode(result.kbps()), now);
+                observeSpeed(result.kbps(), true, now);
                 probeGuardUntil = 0;
             } else if (result.status() == TelegramSpeedProbe.Status.TIMED_OUT && auto) {
                 probeGuardUntil = now + PROBE_TIMEOUT_RECOVERY_MS;
@@ -155,6 +172,22 @@ public final class TrafficPolicy {
         }
         if (auto) {
             setCurrent(automaticMode(now, profiler.isConnected()));
+        }
+    }
+
+    private void observeSpeed(double kbps, boolean probe, long now) {
+        Mode measured = bandwidthMode(kbps);
+        logDiagnostic((probe ? "test=" : "transfer=") + Math.round(kbps) + " kbps");
+        if (measured == Mode.TEXT && bandwidth.mode != Mode.TEXT && bandwidth.candidate != Mode.TEXT) {
+            bandwidth.confirm(Mode.LITE, now);
+            bandwidth.candidate = Mode.TEXT;
+            if (auto) {
+                speedProbe.scheduleConfirmation(now);
+            }
+        } else if (probe) {
+            bandwidth.confirm(measured, now);
+        } else {
+            bandwidth.observe(measured, now);
         }
     }
 
@@ -173,7 +206,7 @@ public final class TrafficPolicy {
 
     private Mode automaticMode(long now, boolean connected) {
         if (!connected) {
-            return Mode.TEXT;
+            return Mode.ECO;
         }
         Mode connectionMode = now < Math.max(reconnectGuardUntil, probeGuardUntil) ? Mode.LITE : ping.mode;
         return connectionMode.ordinal() > bandwidth.mode.ordinal() ? connectionMode : bandwidth.mode;
@@ -183,6 +216,7 @@ public final class TrafficPolicy {
         if (mode == current) {
             return;
         }
+        logDiagnostic("mode=" + current + "->" + mode + " auto=" + auto + " bandwidth=" + bandwidth.mode + " latency=" + ping.mode);
         current = mode;
         for (Listener listener : listeners) {
             try {
