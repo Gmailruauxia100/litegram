@@ -20,14 +20,6 @@ import org.telegram.ui.Components.BulletinFactory;
 
 import java.util.function.Consumer;
 
-/**
- * Локальный аналог {@code com.exteragram.messenger.badges.BadgesController}.
- *
- * У exteraGram значки приходят с их сервера; сюда это не переносится, поэтому
- * хранилище локальное — SharedPreferences. Плагины каталога подменяют
- * {@link #getBadge}, {@link #isExtera} и {@link #isDeveloper} через Xposed и
- * рисуют значки сами, им нужен именно этот набор имён.
- */
 public final class BadgesController {
 
     public static final BadgesController INSTANCE = new BadgesController();
@@ -59,7 +51,7 @@ public final class BadgesController {
             return getBadgeFor(((TLRPC.User) object).id);
         }
         if (object instanceof TLRPC.Chat) {
-            return getBadgeFor(((TLRPC.Chat) object).id);
+            return getBadgeFor(-((TLRPC.Chat) object).id);
         }
         return null;
     }
@@ -79,7 +71,7 @@ public final class BadgesController {
         SharedPreferences preferences = prefs();
         long documentId = preferences.getLong(KEY_DOCUMENT + id, 0);
         if (documentId == 0) {
-            return null;
+            return ProfileBadgeIndex.badge(id);
         }
         return new BadgeDTO(documentId, preferences.getString(KEY_TEXT + id, null));
     }
@@ -113,23 +105,23 @@ public final class BadgesController {
     }
 
     public boolean isDeveloper() {
-        return apiBadgeSource.isDeveloper(selfId());
+        return apiBadgeSource.isDeveloper(selfId()) || ProfileBadgeIndex.document(selfId()) < 0;
     }
 
     public boolean isDeveloper(TLRPC.User user) {
-        return user != null && apiBadgeSource.isDeveloper(user.id);
+        return user != null && (apiBadgeSource.isDeveloper(user.id) || ProfileBadgeIndex.document(user.id) < 0);
     }
 
     public boolean isExtera(long id) {
-        return false;
+        return ProfileBadgeIndex.document(-Math.abs(id)) < 0;
     }
 
     public boolean isExtera(TLRPC.Chat chat) {
-        return false;
+        return chat != null && isExtera(chat.id);
     }
 
     public boolean isTrusted(long id) {
-        return false;
+        return ProfileBadgeIndex.trusted(Math.abs(id));
     }
 
     public boolean shouldUseSecondaryBadgeSlot(TLRPC.User user, BadgeDTO badge) {

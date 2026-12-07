@@ -1723,11 +1723,13 @@ public class SharedConfig {
                 ConnectionsManager.setProxySettings(false, null);
             }
         }
+        org.telegram.utils.proxy.LocalTransports.forget(proxyInfo.settings);
         proxyList.remove(proxyInfo);
         saveProxyList();
     }
 
     public static void deleteAllProxy() {
+        for (ProxyInfo info : proxyList) org.telegram.utils.proxy.LocalTransports.forget(info.settings);
 
         setCurrentProxy(null);
 

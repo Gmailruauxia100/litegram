@@ -132,10 +132,12 @@ public class PythonPluginsEngine extends com.exteragram.messenger.plugins.Python
         }
         executor.execute(() -> {
             try {
-                if (!Python.isStarted()) {
-                    long t0 = System.currentTimeMillis();
-                    Python.start(new AndroidPlatform(appContext));
-                    FileLog.d("PluginsEngine: Python started in " + (System.currentTimeMillis() - t0) + " ms");
+                synchronized (Python.class) {
+                    if (!Python.isStarted()) {
+                        long t0 = System.currentTimeMillis();
+                        Python.start(new AndroidPlatform(appContext));
+                        FileLog.d("PluginsEngine: Python started in " + (System.currentTimeMillis() - t0) + " ms");
+                    }
                 }
                 Python.getInstance().getModule("sys").callAttr("setswitchinterval", 0.001);
                 loader = Python.getInstance().getModule("extera_utils.plugin_loader");

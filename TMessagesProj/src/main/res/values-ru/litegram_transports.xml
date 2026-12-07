@@ -1,0 +1,8 @@
+<resources>
+    <string name="ExteraSupporterBadge">Суппортер exteraGram</string>
+    <string name="ExteraDeveloperBadge">Разработчик exteraGram</string>
+    <string name="ExteraPluginChannelBadge">Проверенный канал плагинов exteraGram</string>
+    <string name="LiteXrayPrompt">Вставьте JSON исходящего подключения Xray (outbound)</string>
+    <string name="LiteXrayInvalid">Некорректная конфигурация исходящего подключения Xray</string>
+    <string name="LiteLocalTransportFailed">Не удалось запустить локальный транспорт</string>
+</resources>

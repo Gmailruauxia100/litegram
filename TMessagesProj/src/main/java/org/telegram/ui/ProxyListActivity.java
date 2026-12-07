@@ -42,6 +42,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
+import org.telegram.utils.proxy.LocalTransports;
 import org.telegram.messenger.DownloadController;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
@@ -184,7 +185,11 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             checkImageView.setScaleType(ImageView.ScaleType.CENTER);
             checkImageView.setContentDescription(getString(R.string.Edit));
             addView(checkImageView, LayoutHelper.createFrame(48, 48, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, 8, 8, 8, 0));
-            checkImageView.setOnClickListener(v -> presentFragment(new ProxySettingsActivity(currentInfo)));
+            checkImageView.setOnClickListener(v -> {
+                String kind = LocalTransports.kind(currentInfo.settings);
+                if (LocalTransports.XRAY.equals(kind)) showXrayEditor();
+                else if (kind.isEmpty()) presentFragment(new ProxySettingsActivity(currentInfo));
+            });
 
             checkBox = new CheckBox2(context, 21);
             checkBox.setColor(Theme.key_checkbox, Theme.key_radioBackground, Theme.key_checkboxCheck);
@@ -203,6 +208,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         public void setProxy(SharedConfig.ProxyInfo proxyInfo) {
             textView.setText(app.exteraless.proxy.ProxyController.getInstance().getDisplayName(proxyInfo));
             currentInfo = proxyInfo;
+            checkImageView.setVisibility(LocalTransports.WS.equals(LocalTransports.kind(proxyInfo.settings)) ? INVISIBLE : VISIBLE);
         }
 
         public void updateStatus() {
@@ -259,7 +265,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 valueTextView.setTranslationX(x);
                 checkImageView.setTranslationX(x);
                 checkBox.setTranslationX((LocaleController.isRTL ? AndroidUtilities.dp(32) : -AndroidUtilities.dp(32)) + x);
-                checkImageView.setVisibility(enabled ? GONE : VISIBLE);
+                checkImageView.setVisibility(enabled || isWebSocketBridge() ? GONE : VISIBLE);
                 checkImageView.setAlpha(1f);
                 checkImageView.setScaleX(1f);
                 checkImageView.setScaleY(1f);
@@ -296,7 +302,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                             checkBox.setVisibility(VISIBLE);
                         } else {
                             checkImageView.setAlpha(0f);
-                            checkImageView.setVisibility(VISIBLE);
+                            checkImageView.setVisibility(isWebSocketBridge() ? GONE : VISIBLE);
                         }
                     }
 
@@ -311,6 +317,10 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 });
                 animator.start();
             }
+        }
+
+        private boolean isWebSocketBridge() {
+            return currentInfo != null && LocalTransports.WS.equals(LocalTransports.kind(currentInfo.settings));
         }
 
         public void setItemSelected(boolean selected, boolean animated) {
@@ -481,7 +491,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                             editor.commit();
                         }
                     } else {
-                        presentFragment(new ProxySettingsActivity());
+                        showProxyTypes();
                         return;
                     }
                 }
@@ -544,7 +554,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 }
                 ConnectionsManager.setProxySettings(useProxySettings, SharedConfig.currentProxy.settings);
             } else if (position == proxyAddRow) {
-                presentFragment(new ProxySettingsActivity());
+                showProxyTypes();
             } else if (position == deleteAllRow) {
                 AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
                 builder.setMessage(getString(R.string.DeleteAllProxiesConfirm));
@@ -662,6 +672,58 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             return false;
         }
         return super.onBackPressed(invoked);
+    }
+
+    private void showProxyTypes() {
+        showDialog(new AlertDialog.Builder(getParentActivity())
+                .setTitle(getString(R.string.AddProxy))
+                .setItems(new String[]{"SOCKS5 / MTProto / Web", LocalTransports.WS, LocalTransports.XRAY}, (dialog, index) -> {
+                    if (index == 0) presentFragment(new ProxySettingsActivity());
+                    else if (index == 1) activateLocal(LocalTransports.WS, "");
+                    else showXrayEditor();
+                }).create());
+    }
+
+    private void showXrayEditor() {
+        android.widget.EditText field = new android.widget.EditText(getParentActivity());
+        field.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        field.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
+        field.setHint(getString(R.string.LiteXrayPrompt));
+        field.setText(LocalTransports.outbound());
+        field.setMaxLines(8);
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        AlertDialog dialog = new AlertDialog.Builder(getParentActivity()).setTitle(LocalTransports.XRAY)
+                .setView(field).setPositiveButton(getString(R.string.Done), null)
+                .setNegativeButton(getString(R.string.Cancel), null).create();
+        showDialog(dialog);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String text = field.getText().toString().trim();
+            try {
+                LocalTransports.parseOutbound(text);
+            } catch (Exception e) {
+                field.setError(getString(R.string.LiteXrayInvalid));
+                return;
+            }
+            dialog.dismiss();
+            activateLocal(LocalTransports.XRAY, text);
+        });
+    }
+
+    private void activateLocal(String kind, String config) {
+        try {
+            SharedConfig.ProxyInfo info = app.exteraless.proxy.ProxyController.getInstance()
+                    .saveProxy(LocalTransports.profile(kind, config), null, kind);
+            SharedPreferences.Editor editor = MessagesController.getGlobalMainSettings().edit();
+            info.settings.toSharedPreferences(editor);
+            editor.putBoolean("proxy_enabled", true).apply();
+            useProxySettings = true;
+            SharedConfig.setCurrentProxy(info);
+            updateRows(true);
+        } catch (Exception e) {
+            android.widget.Toast.makeText(getParentActivity(), getString(R.string.LiteLocalTransportFailed),
+                    android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 
     private void updateRows(boolean notify) {
@@ -937,6 +999,11 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             int selectedCount = selectedItems.size();
             boolean actionModeShowed = simpleActionBar.isActionModeShowed();
             if (selectedCount > 0) {
+                boolean shareable = true;
+                for (SharedConfig.ProxyInfo info : selectedItems) {
+                    if (!LocalTransports.kind(info.settings).isEmpty()) shareable = false;
+                }
+                shareMenuItem.setVisibility(shareable ? View.VISIBLE : View.GONE);
                 simpleActionBar.setActionModeCount(selectedCount, actionModeShowed);
                 if (!actionModeShowed) {
                     simpleActionBar.showActionMode();

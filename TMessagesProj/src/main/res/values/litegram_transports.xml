@@ -1,0 +1,8 @@
+<resources>
+    <string name="ExteraSupporterBadge">exteraGram supporter</string>
+    <string name="ExteraDeveloperBadge">exteraGram developer</string>
+    <string name="ExteraPluginChannelBadge">Trusted exteraGram plugin channel</string>
+    <string name="LiteXrayPrompt">Paste an Xray outbound JSON object</string>
+    <string name="LiteXrayInvalid">Invalid Xray outbound configuration</string>
+    <string name="LiteLocalTransportFailed">Local transport could not start</string>
+</resources>

@@ -149,6 +149,7 @@ android {
                 install 'packaging'
                 install 'pillow'
                 install 'requests'
+                install 'cryptography==42.0.8'
                 install 'PyYAML'
             }
         }
@@ -300,6 +301,18 @@ def chaquopySourceDir = file('chaquopy')
 def chaquopyRuntimeDir = layout.buildDirectory.dir('chaquopy/runtime').get().asFile
 def chaquopyTarget = com.chaquo.python.internal.Common.PYTHON_VERSIONS.find { it.key.startsWith("${chaquopyPythonVersion}.") }
 def chaquopyAbis = android.defaultConfig.ndk.abiFilters.sort(false)
+
+// XTLS/Xray-core v26.11.9, MPL-2.0. Android extracts the PIE executable with JNI libraries.
+def xrayJniDir = layout.buildDirectory.dir('generated/xray/jni')
+android.sourceSets.main.jniLibs.srcDir(xrayJniDir)
+def packageXray = tasks.register('packageLitegramXray', Exec) {
+    def script = rootProject.file('scripts/package_xray.py')
+    inputs.file(script)
+    inputs.property('abis', chaquopyAbis)
+    outputs.files(chaquopyAbis.collect { abi -> new File(xrayJniDir.get().asFile, "$abi/liblitegram_xray.so") })
+    commandLine(['python3', script.absolutePath, xrayJniDir.get().asFile.absolutePath] + chaquopyAbis.toList())
+}
+tasks.named('preBuild').configure { dependsOn packageXray }
 
 def chaquopyRuntimeTasks = chaquopyAbis.collect { String abi ->
     tasks.register("buildChaquopyRuntime${abi.split(/[-_]/)*.capitalize().join()}", Exec) {
