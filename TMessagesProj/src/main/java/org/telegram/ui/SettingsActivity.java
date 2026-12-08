@@ -1502,8 +1502,14 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             applyIconColors(iconView, iconBackground, iconColorTop, iconColorBottom, resourcesProvider);
             boolean avatar = icon == R.drawable.exteraless_original_avatar || icon == R.drawable.exteraless_icon;
             if (avatar) iconView.clearColorFilter();
+            iconLayout.setBackground(avatar ? null : iconBackground);
+            if (icon == R.drawable.exteraless_original_avatar) {
+                iconView.setImageResource(R.drawable.exteraless_icon_tile);
+            }
+            int avatarColor = icon == R.drawable.exteraless_original_avatar ? 0xff993c38 : 0xff181124;
+            iconView.setLayoutParams(LayoutHelper.createFrame(avatar ? -1 : 24, avatar ? -1 : 24, Gravity.CENTER));
             iconView.setScaleType(avatar ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
-            iconView.setBackground(avatar ? Theme.createRoundRectDrawable(dp(18), 0xffffffff) : null);
+            iconView.setBackground(avatar ? Theme.createRoundRectDrawable(dp(18), avatarColor) : null);
             iconView.setClipToOutline(avatar);
             final int iconSize = dp(iconBackground.isCircle() && !mini ? 36 : 28);
             final ViewGroup.LayoutParams iconParams = iconLayout.getLayoutParams();

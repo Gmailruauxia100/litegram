@@ -29,9 +29,6 @@ import org.telegram.ui.ChatActivity;
 import org.telegram.ui.DialogsActivity;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.MainTabsActivity;
-import org.telegram.ui.Components.AvatarDrawable;
-import org.telegram.ui.Components.Bulletin;
-import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.Forum.ForumUtilities;
 
 import java.util.List;
@@ -151,62 +148,13 @@ public final class LitegramBanners {
         activity.presentFragment(chat);
     }
 
-    public static void preview(BaseFragment fragment) {
-        int account = fragment.getCurrentAccount();
-        show(fragment, getString(R.string.LgInAppBanners), getString(R.string.LgBannerPreviewText),
-                UserConfig.getInstance(account).getCurrentUser(), account, null);
-        if (bannerOption("sound")) playSound();
-    }
-
     private static void show(BaseFragment fragment, String title, CharSequence content, TLObject peer,
                              int account, MessageObject message) {
-        BulletinFactory factory = BulletinFactory.of(fragment);
-        Bulletin.TwoLineBackupLayout layout = new Bulletin.TwoLineBackupLayout(factory.getContext(), fragment.getResourceProvider());
-        layout.titleTextView.setText(title);
-        layout.titleTextView.setSingleLine(true);
-        layout.titleTextView.setEllipsize(TextUtils.TruncateAt.END);
-        layout.subtitleTextView.setText(content);
-        layout.subtitleTextView.setMaxLines(2);
-        layout.subtitleTextView.setEllipsize(TextUtils.TruncateAt.END);
-        if (peer != null) {
-            AvatarDrawable placeholder = new AvatarDrawable();
-            if (peer instanceof TLRPC.Chat chat) placeholder.setInfo(account, chat);
-            else if (peer instanceof TLRPC.User user) placeholder.setInfo(account, user);
-            layout.imageView.getImageReceiver().setCurrentAccount(account);
-            layout.imageView.setRoundRadius(AndroidUtilities.dp(16));
-            layout.imageView.setForUserOrChat(peer, placeholder);
-        } else {
-            layout.hideImage();
-        }
-
-        LitegramSettingsActivity.BannerAction action = LitegramSettingsActivity.bannerAction();
-        if (action != LitegramSettingsActivity.BannerAction.NONE) {
-            CharSequence label = action == LitegramSettingsActivity.BannerAction.OPEN
-                    ? LitegramSettingsActivity.openLabel() : getString(action.label);
-            Bulletin.UndoButton button = new Bulletin.UndoButton(factory.getContext(), true, fragment.getResourceProvider())
-                    .setText(label).setUndoAction(() -> {
-                        if (message == null || eligibleFragment() == null) return;
-                        switch (action) {
-                            case OPEN -> open(message);
-                            case READ -> MessagesController.getInstance(account).markDialogAsRead(
-                                    message.getDialogId(), message.getId(), message.getId(), message.messageOwner.date,
-                                    false, message.getTopicId(), 0, true, 0);
-                        }
-                    });
-            button.undoTextView.setSingleLine(true);
-            button.undoTextView.setEllipsize(TextUtils.TruncateAt.END);
-            button.undoTextView.setMaxWidth(AndroidUtilities.dp(96));
-            layout.setButton(button);
-        }
-
-        Bulletin bulletin = factory.create(layout, 4500);
-        if (message != null) {
-            layout.setOnClickListener(v -> {
-                bulletin.hide();
-                open(message);
-            });
-        }
-        bulletin.show(!bannerOption("bottom"));
+        BannerPlacement.show(fragment, title, content, peer, account, () -> open(message), () -> {
+            if (eligibleFragment() == null) return;
+            MessagesController.getInstance(account).markDialogAsRead(message.getDialogId(), message.getId(),
+                    message.getId(), message.messageOwner.date, false, message.getTopicId(), 0, true, 0);
+        });
     }
 
     private static void playSound() {

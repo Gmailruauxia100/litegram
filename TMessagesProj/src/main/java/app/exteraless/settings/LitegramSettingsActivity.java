@@ -33,6 +33,7 @@ public class LitegramSettingsActivity extends BaseFragment {
     private static final int APPEARANCE = 5, PREVIEW = 7, HIDE_PRIVATE = 8, HIDE_GROUP = 9, HIDE_CHANNEL = 10;
 
     private static final int QUANTA = 11, BANNER_ACTION = 12, BANNER_LABEL = 13, CONFIRM_JOIN = 14;
+    private static final int HIDE_BOT_OPEN = 15, TYPING_STICKER = 16, HIDE_BIRTHDAYS = 17;
     private static final String ACTION_KEY = "litegram_banner_action";
     private static final String LABEL_KEY = "litegram_banner_open_label";
 
@@ -76,6 +77,10 @@ public class LitegramSettingsActivity extends BaseFragment {
 
     public static boolean confirmJoining() {
         return preferences().getBoolean("litegram_confirm_join", false);
+    }
+
+    public static boolean hideBirthdayAlerts() {
+        return preferences().getBoolean("litegram_hide_birthdays", false);
     }
 
     static BannerAction bannerAction() {
@@ -159,16 +164,20 @@ public class LitegramSettingsActivity extends BaseFragment {
             items.add(UItem.asHeader(getString(R.string.LgBannerSources)));
             for (int i = 2; i <= 9; i++) toggle(items, i);
             items.add(UItem.asHeader(getString(R.string.LgBannerDisplay)));
-            for (int i = 10; i < KEYS.length; i++) toggle(items, i);
+            for (int i : new int[]{10, 12, 13}) toggle(items, i);
             items.add(UItem.asButton(BANNER_ACTION, getString(R.string.LgBannerAction), getString(bannerAction().label)));
             if (bannerAction() == BannerAction.OPEN) {
                 items.add(UItem.asButton(BANNER_LABEL, getString(R.string.LgBannerButtonLabel), openLabel()));
             }
-            items.add(UItem.asButton(PREVIEW, getString(R.string.LgBannerPreview)));
+            items.add(UItem.asButton(PREVIEW, getString(R.string.LgBannerPlacement)));
             return;
         }
         if (page == Page.QUANTA) {
             toggle(items, 0);
+            items.add(UItem.asCheck(HIDE_BOT_OPEN, getString(R.string.LgHideBotOpen)).setChecked(xyz.nextalone.nagram.NaConfig.INSTANCE.getDisableBotOpenButton().Bool()));
+            items.add(UItem.asCheck(HIDE_BIRTHDAYS, getString(R.string.LgHideBirthdays)).setChecked(hideBirthdayAlerts()));
+            items.add(UItem.asCheck(TYPING_STICKER, getString(R.string.LgTypingSticker))
+                    .setChecked(tw.nekomimi.nekogram.NekoConfig.disableChoosingSticker.Bool()));
             items.add(UItem.asCheck(CONFIRM_JOIN, getString(R.string.LgConfirmJoin)).setChecked(confirmJoining()));
             return;
         }
@@ -250,7 +259,21 @@ public class LitegramSettingsActivity extends BaseFragment {
             case HIDE_PRIVATE -> ChatsConfig.hideReactionsInPrivate.setConfigBool(!ChatsConfig.hideReactionsInPrivate.Bool());
             case HIDE_GROUP -> ChatsConfig.hideReactionsInGroups.setConfigBool(!ChatsConfig.hideReactionsInGroups.Bool());
             case HIDE_CHANNEL -> ChatsConfig.hideReactionsInChannels.setConfigBool(!ChatsConfig.hideReactionsInChannels.Bool());
-            case PREVIEW -> LitegramBanners.preview(this);
+            case PREVIEW -> presentFragment(new BannerPlacement.Editor());
+            case HIDE_BOT_OPEN -> {
+                var setting = xyz.nextalone.nagram.NaConfig.INSTANCE.getDisableBotOpenButton();
+                setting.setConfigBool(!setting.Bool());
+                list.adapter.update(true);
+            }
+            case HIDE_BIRTHDAYS -> {
+                preferences().edit().putBoolean("litegram_hide_birthdays", !hideBirthdayAlerts()).apply();
+                list.adapter.update(true);
+            }
+            case TYPING_STICKER -> {
+                var setting = tw.nekomimi.nekogram.NekoConfig.disableChoosingSticker;
+                setting.setConfigBool(!setting.Bool());
+                list.adapter.update(true);
+            }
         }
         if (item.id >= HIDE_PRIVATE && item.id <= HIDE_CHANNEL) list.adapter.update(true);
     }

@@ -30,4 +30,10 @@
     <string name="LitegramTrafficDiagnostics">Diagnostics</string>
     <string name="LitegramTrafficLog">Event log</string>
     <string name="LitegramForwardConfirm">Forward messages (%1$d) to the selected chats (%2$d)?</string>
+    <string name="LgBannerPlacement">Banner position and size</string>
+    <string name="LgPlacementHelp">Drag the notification to position it. Adjust its width with the slider.</string>
+    <string name="LgBannerWidth">Banner width</string>
+    <string name="LgHideBotOpen">Hide the Open button for bots in the chat list</string>
+    <string name="LgTypingSticker">Show typing while choosing a sticker</string>
+    <string name="LgHideBirthdays">Hide birthday reminders for contacts in the chat list</string>
 </resources>

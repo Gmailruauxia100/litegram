@@ -30,4 +30,10 @@
     <string name="LitegramTrafficDiagnostics">Диагностика</string>
     <string name="LitegramTrafficLog">Журнал событий</string>
     <string name="LitegramForwardConfirm">Переслать сообщения (%1$d) в выбранные чаты (%2$d)?</string>
+    <string name="LgBannerPlacement">Положение и размер</string>
+    <string name="LgPlacementHelp">Перетащите уведомление и подберите его ширину ползунком.</string>
+    <string name="LgBannerWidth">Ширина уведомления</string>
+    <string name="LgHideBotOpen">Скрыть кнопку «Открыть» у ботов в списке чатов</string>
+    <string name="LgTypingSticker">Показывать «печатает» при выборе стикера</string>
+    <string name="LgHideBirthdays">Скрыть напоминания о днях рождения контактов в списке чатов</string>
 </resources>
