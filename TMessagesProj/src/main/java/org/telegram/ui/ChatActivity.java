@@ -9407,43 +9407,19 @@ public class ChatActivity extends BaseFragment implements
             } else {
                 if (ChatObject.isChannel(currentChat) && !(currentChat instanceof TLRPC.TL_channelForbidden)) {
                     if (ChatObject.isNotInChat(currentChat)) {
-                        if (currentChat.join_request) {
-//                            showDialog(new JoinGroupAlert(context, currentChat, null, this));
-                            showBottomOverlayProgress(true, true);
-                            MessagesController.getInstance(currentAccount).addUserToChat(
-                                currentChat.id,
-                                UserConfig.getInstance(currentAccount).getCurrentUser(),
-                                0,
-                                null,
-                                null,
-                                true,
-                                () -> {
-                                    showBottomOverlayProgress(false, true);
-                                },
-                                err -> {
-                                    SharedPreferences preferences = MessagesController.getNotificationsSettings(currentAccount);
-                                    preferences.edit().putLong("dialog_join_requested_time_" + dialog_id, System.currentTimeMillis()).apply();
-                                    if (err != null && "INVITE_REQUEST_SENT".equals(err.text)) {
-                                        JoinGroupAlert.showBulletin(context, this, ChatObject.isChannel(currentChat) && !currentChat.megagroup);
-                                    }
-                                    showBottomOverlayProgress(false, true);
-                                    return false;
-                                }
-                            );
+                        TLRPC.Chat joining = currentChat;
+                        if (app.exteraless.settings.LitegramSettingsActivity.confirmJoining()) {
+                            int label = joining.join_request ? R.string.LgRequestToJoin : R.string.ChannelJoinNoCaps;
+                            showDialog(new AlertDialog.Builder(getParentActivity(), themeDelegate)
+                                    .setTitle(getString(label))
+                                    .setMessage(joining.title)
+                                    .setNegativeButton(getString(R.string.Cancel), null)
+                                    .setPositiveButton(getString(label), (d, w) -> {
+                                        if (!isFinished && currentChat != null && currentChat.id == joining.id
+                                                && ChatObject.isNotInChat(currentChat)) joinFromChat(context, joining);
+                                    }).create());
                         } else {
-                            if (chatInviteRunnable != null) {
-                                AndroidUtilities.cancelRunOnUIThread(chatInviteRunnable);
-                                chatInviteRunnable = null;
-                            }
-                            showBottomOverlayProgress(true, true);
-                            getMessagesController().addUserToChat(currentChat.id, getUserConfig().getCurrentUser(), 0, null, ChatActivity.this, null);
-                            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.closeSearchByActiveAction);
-
-                            if (hasReportSpam() && reportSpamButton.getTag(R.id.object_tag) != null) {
-                                SharedPreferences preferences = MessagesController.getNotificationsSettings(currentAccount);
-                                preferences.edit().putInt("dialog_bar_vis3" + dialog_id, 3).apply();
-                                getNotificationCenter().postNotificationName(NotificationCenter.peerSettingsDidLoad, dialog_id);
-                            }
+                            joinFromChat(context, joining);
                         }
                     } else if (shouldShowDiscussButton()) {
                         openDiscussion();
@@ -9839,6 +9815,46 @@ public class ChatActivity extends BaseFragment implements
         }
 
         return fragmentView;
+    }
+
+    private void joinFromChat(Context context, TLRPC.Chat chat) {
+        if (chat.join_request) {
+            showBottomOverlayProgress(true, true);
+            MessagesController.getInstance(currentAccount).addUserToChat(
+                chat.id,
+                UserConfig.getInstance(currentAccount).getCurrentUser(),
+                0,
+                null,
+                null,
+                true,
+                () -> {
+                    showBottomOverlayProgress(false, true);
+                },
+                err -> {
+                    SharedPreferences preferences = MessagesController.getNotificationsSettings(currentAccount);
+                    preferences.edit().putLong("dialog_join_requested_time_" + dialog_id, System.currentTimeMillis()).apply();
+                    if (err != null && "INVITE_REQUEST_SENT".equals(err.text)) {
+                        JoinGroupAlert.showBulletin(context, this, ChatObject.isChannelAndNotMegaGroup(chat));
+                    }
+                    showBottomOverlayProgress(false, true);
+                    return false;
+                }
+            );
+        } else {
+            if (chatInviteRunnable != null) {
+                AndroidUtilities.cancelRunOnUIThread(chatInviteRunnable);
+                chatInviteRunnable = null;
+            }
+            showBottomOverlayProgress(true, true);
+            getMessagesController().addUserToChat(chat.id, getUserConfig().getCurrentUser(), 0, null, ChatActivity.this, null);
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.closeSearchByActiveAction);
+
+            if (hasReportSpam() && reportSpamButton.getTag(R.id.object_tag) != null) {
+                SharedPreferences preferences = MessagesController.getNotificationsSettings(currentAccount);
+                preferences.edit().putInt("dialog_bar_vis3" + dialog_id, 3).apply();
+                getNotificationCenter().postNotificationName(NotificationCenter.peerSettingsDidLoad, dialog_id);
+            }
+        }
     }
 
     private void createSearchHashtagViewsIfNeeded() {
@@ -38130,7 +38146,9 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
         }
-        if (fragment.isQuote || fmessages.isEmpty() || !app.exteraless.settings.LitegramSettingsActivity.confirmForwards()) {
+        if (dids.isEmpty()) return false;
+        if (fragment.isQuote || fmessages.isEmpty() || !forwardSelectionSendsImmediately(fragment, dids, message, notify, scheduleDate)
+                || !app.exteraless.settings.LitegramSettingsActivity.confirmForwards()) {
             return forwardSelection(fragment, dids, message, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment, fmessages);
         }
         ArrayList<MessagesStorage.TopicKey> recipients = new ArrayList<>(dids);
@@ -38146,6 +38164,21 @@ public class ChatActivity extends BaseFragment implements
         });
         fragment.showDialog(confirm.create());
         return false;
+    }
+
+    private boolean forwardSelectionSendsImmediately(DialogsActivity fragment, ArrayList<MessagesStorage.TopicKey> dids,
+                                                     CharSequence message, boolean notify, int scheduleDate) {
+        return fragment.getCurrentAccount() != currentAccount || dids.size() > 1
+                || dids.get(0).dialogId == getUserConfig().getClientUserId()
+                || message != null || scheduleDate != 0 || !notify;
+    }
+
+    public ArrayList<MessageObject> getSelectedForwardDraftMessages() {
+        ArrayList<MessageObject> messages = new ArrayList<>();
+        if (messagePreviewParams != null && messagePreviewParams.forwardMessages != null) {
+            messagePreviewParams.forwardMessages.getSelectedMessages(messages);
+        }
+        return messages;
     }
 
     private boolean forwardSelection(DialogsActivity fragment, ArrayList<MessagesStorage.TopicKey> dids,
@@ -38165,7 +38198,7 @@ public class ChatActivity extends BaseFragment implements
             }
         }
 
-        if (!fragment.isQuote && (crossAccount || dids.size() > 1 || dids.get(0).dialogId == getUserConfig().getClientUserId() || message != null || scheduleDate != 0 || !notify)) {
+        if (!fragment.isQuote && forwardSelectionSendsImmediately(fragment, dids, message, notify, scheduleDate)) {
             return !AlertsCreator.ensurePaidMessagesMultiConfirmationTopicKeys(fragment.getCurrentAccount(), dids, fmessages.size() + (TextUtils.isEmpty(message) ? 0 : 1), prices -> {
                 if (fragment.resetDelegate) {
                     fragment.setDelegate(null);

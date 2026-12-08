@@ -3,8 +3,15 @@ package app.exteraless.settings;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
+import android.view.Gravity;
 import android.content.SharedPreferences;
 import android.view.View;
+import android.text.InputFilter;
+import android.text.TextUtils;
+import android.widget.EditText;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.ui.Components.LayoutHelper;
 import android.widget.FrameLayout;
 import org.telegram.ui.ActionBar.Theme;
 import app.exteraless.chats.ChatsConfig;
@@ -25,6 +32,19 @@ public class LitegramSettingsActivity extends BaseFragment {
     private static final int TRAFFIC = 1, XRAY = 2, PROXY = 3, NOTIFICATIONS = 4;
     private static final int APPEARANCE = 5, PREVIEW = 7, HIDE_PRIVATE = 8, HIDE_GROUP = 9, HIDE_CHANNEL = 10;
 
+    private static final int QUANTA = 11, BANNER_ACTION = 12, BANNER_LABEL = 13, CONFIRM_JOIN = 14;
+    private static final String ACTION_KEY = "litegram_banner_action";
+    private static final String LABEL_KEY = "litegram_banner_open_label";
+
+    enum BannerAction {
+        OPEN(R.string.Open), READ(R.string.MarkAsRead), NONE(R.string.None);
+
+        final int label;
+        BannerAction(int label) { this.label = label; }
+    }
+
+    private enum Page { HOME, NOTIFICATIONS, QUANTA }
+
     private static final String[] KEYS = {
             "forward", "enabled", "private", "groups", "channels", "bots", "muted", "archive",
             "mentions", "other_accounts", "chat_list_only", "bottom", "text", "sound"
@@ -38,12 +58,13 @@ public class LitegramSettingsActivity extends BaseFragment {
     };
 
     private static final int TOGGLE = 100;
-    private final boolean notifications;
+    private final Page page;
+    private AboutHeaderCell header;
     private UniversalRecyclerView list;
 
-    public LitegramSettingsActivity() { this(false); }
+    public LitegramSettingsActivity() { this(Page.HOME); }
 
-    private LitegramSettingsActivity(boolean notifications) { this.notifications = notifications; }
+    private LitegramSettingsActivity(Page page) { this.page = page; }
 
     private static SharedPreferences preferences() {
         return MessagesController.getGlobalMainSettings();
@@ -52,6 +73,23 @@ public class LitegramSettingsActivity extends BaseFragment {
     private static String key(int index) { return "litegram_ui_" + KEYS[index]; }
 
     public static boolean confirmForwards() { return enabled(0); }
+
+    public static boolean confirmJoining() {
+        return preferences().getBoolean("litegram_confirm_join", false);
+    }
+
+    static BannerAction bannerAction() {
+        String saved = preferences().getString(ACTION_KEY, BannerAction.OPEN.name());
+        for (BannerAction action : BannerAction.values()) {
+            if (action.name().equals(saved)) return action;
+        }
+        return BannerAction.OPEN;
+    }
+
+    static String openLabel() {
+        String label = preferences().getString(LABEL_KEY, "");
+        return TextUtils.isEmpty(label) ? getString(R.string.Open) : label;
+    }
 
     private static boolean enabled(int index) {
         return preferences().getBoolean(key(index), switch (index) {
@@ -70,17 +108,45 @@ public class LitegramSettingsActivity extends BaseFragment {
     @Override
     public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        actionBar.setTitle(getString(notifications ? R.string.LgInAppBanners : R.string.LgSettings));
+        actionBar.setTitle(getString(switch (page) {
+            case HOME -> R.string.LgSettings;
+            case NOTIFICATIONS -> R.string.LgInAppBanners;
+            case QUANTA -> R.string.LgQuanta;
+        }));
+        if (page == Page.HOME) {
+            header = new AboutHeaderCell(context, R.drawable.exteraless_icon, R.string.LgSettings);
+            header.setTag(RecyclerListView.TAG_NOT_SECTION);
+            actionBar.setCastShadows(false);
+            actionBar.setBackground(null);
+            actionBar.setAddToContainer(false);
+            if (actionBar.getTitleTextView() != null) actionBar.getTitleTextView().setAlpha(0f);
+        }
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
         });
         list = new UniversalRecyclerView(this, this::fill, this::click, null);
         list.setSections();
-        actionBar.setAdaptiveBackground(list);
+        if (page != Page.HOME) actionBar.setAdaptiveBackground(list);
         FrameLayout root = new FrameLayout(context);
-        root.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
-        root.addView(list, new FrameLayout.LayoutParams(-1, -1));
+        root.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        root.addView(list, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        if (page == Page.HOME) {
+            root.addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+        }
         return fragmentView = root;
+    }
+
+    @Override
+    public boolean isSupportEdgeToEdge() {
+        return true;
+    }
+
+    @Override
+    public void onInsets(int left, int top, int right, int bottom) {
+        if (list != null) {
+            list.setPadding(left, page == Page.HOME ? top : 0, right, bottom);
+            list.setClipToPadding(false);
+        }
     }
 
     private void toggle(ArrayList<UItem> items, int index) {
@@ -88,28 +154,77 @@ public class LitegramSettingsActivity extends BaseFragment {
     }
 
     private void fill(ArrayList<UItem> items, UniversalAdapter adapter) {
-        if (notifications) {
+        if (page == Page.NOTIFICATIONS) {
             toggle(items, 1);
             items.add(UItem.asHeader(getString(R.string.LgBannerSources)));
             for (int i = 2; i <= 9; i++) toggle(items, i);
             items.add(UItem.asHeader(getString(R.string.LgBannerDisplay)));
             for (int i = 10; i < KEYS.length; i++) toggle(items, i);
+            items.add(UItem.asButton(BANNER_ACTION, getString(R.string.LgBannerAction), getString(bannerAction().label)));
+            if (bannerAction() == BannerAction.OPEN) {
+                items.add(UItem.asButton(BANNER_LABEL, getString(R.string.LgBannerButtonLabel), openLabel()));
+            }
             items.add(UItem.asButton(PREVIEW, getString(R.string.LgBannerPreview)));
             return;
         }
+        if (page == Page.QUANTA) {
+            toggle(items, 0);
+            items.add(UItem.asCheck(CONFIRM_JOIN, getString(R.string.LgConfirmJoin)).setChecked(confirmJoining()));
+            return;
+        }
+        if (header != null) items.add(UItem.asCustomShadow(header, LayoutHelper.WRAP_CONTENT));
         items.add(UItem.asHeader(getString(R.string.LgNetworkSection)));
+        adapter.whiteSectionStart();
         items.add(UItem.asButton(TRAFFIC, R.drawable.msg_stats, getString(R.string.LitegramTrafficTitle)));
         items.add(UItem.asButton(XRAY, getString(R.string.LgXraySettings)));
         items.add(UItem.asButton(PROXY, getString(R.string.ProxySettings)));
+        adapter.whiteSectionEnd();
         items.add(UItem.asHeader(getString(R.string.OpenExteraChats)));
+        adapter.whiteSectionStart();
         items.add(UItem.asButton(NOTIFICATIONS, getString(R.string.LgInAppBanners)));
-        toggle(items, 0);
+        items.add(UItem.asButton(QUANTA, R.drawable.msg_plugins, getString(R.string.LgQuanta)));
+        adapter.whiteSectionEnd();
         ChatsConfig.ensureLoaded();
         items.add(UItem.asHeader(getString(R.string.OEChatsHideReactions)));
+        adapter.whiteSectionStart();
         items.add(UItem.asCheck(HIDE_PRIVATE, getString(R.string.OEChatsHideReactionsPrivate)).setChecked(ChatsConfig.hideReactionsInPrivate.Bool()));
         items.add(UItem.asCheck(HIDE_GROUP, getString(R.string.OEChatsHideReactionsGroups)).setChecked(ChatsConfig.hideReactionsInGroups.Bool()));
         items.add(UItem.asCheck(HIDE_CHANNEL, getString(R.string.OEChatsHideReactionsChannels)).setChecked(ChatsConfig.hideReactionsInChannels.Bool()));
         items.add(UItem.asButton(APPEARANCE, getString(R.string.OpenExteraAppearance)));
+        adapter.whiteSectionEnd();
+    }
+
+    private void chooseBannerAction() {
+        BannerAction[] actions = BannerAction.values();
+        String[] labels = new String[actions.length];
+        for (int i = 0; i < actions.length; i++) labels[i] = getString(actions[i].label);
+        showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                .setTitle(getString(R.string.LgBannerAction))
+                .setItems(labels, (dialog, index) -> {
+                    preferences().edit().putString(ACTION_KEY, actions[index].name()).apply();
+                    list.adapter.update(true);
+                }).create());
+    }
+
+    private void editBannerLabel() {
+        EditText field = new EditText(getParentActivity());
+        field.setSingleLine();
+        field.setHint(getString(R.string.Open));
+        field.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, getResourceProvider()));
+        field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(20)});
+        field.setText(preferences().getString(LABEL_KEY, ""));
+        showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                .setTitle(getString(R.string.LgBannerButtonLabel))
+                .setView(field)
+                .setNegativeButton(getString(R.string.Cancel), null)
+                .setNeutralButton(getString(R.string.LgResetBannerLabel), (d, w) -> {
+                    preferences().edit().remove(LABEL_KEY).apply();
+                    list.adapter.update(true);
+                })
+                .setPositiveButton(getString(R.string.Save), (d, w) -> {
+                    preferences().edit().putString(LABEL_KEY, field.getText().toString().trim()).apply();
+                    list.adapter.update(true);
+                }).create());
     }
 
     private void click(UItem item, View view, int position, float x, float y) {
@@ -123,7 +238,14 @@ public class LitegramSettingsActivity extends BaseFragment {
             case TRAFFIC -> presentFragment(new LitegramTrafficActivity());
             case XRAY -> XrayImportDialog.showFor(this);
             case PROXY -> presentFragment(new ProxyListActivity());
-            case NOTIFICATIONS -> presentFragment(new LitegramSettingsActivity(true));
+            case NOTIFICATIONS -> presentFragment(new LitegramSettingsActivity(Page.NOTIFICATIONS));
+            case QUANTA -> presentFragment(new LitegramSettingsActivity(Page.QUANTA));
+            case CONFIRM_JOIN -> {
+                preferences().edit().putBoolean("litegram_confirm_join", !confirmJoining()).apply();
+                list.adapter.update(true);
+            }
+            case BANNER_ACTION -> chooseBannerAction();
+            case BANNER_LABEL -> editBannerLabel();
             case APPEARANCE -> presentFragment(new OpenExteraAppearanceActivity());
             case HIDE_PRIVATE -> ChatsConfig.hideReactionsInPrivate.setConfigBool(!ChatsConfig.hideReactionsInPrivate.Bool());
             case HIDE_GROUP -> ChatsConfig.hideReactionsInGroups.setConfigBool(!ChatsConfig.hideReactionsInGroups.Bool());

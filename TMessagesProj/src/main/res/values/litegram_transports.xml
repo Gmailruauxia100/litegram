@@ -52,4 +52,11 @@
     <string name="LgBannerPreview">Preview banner</string>
     <string name="LgBannerPreviewText">Swipe sideways to dismiss the banner.</string>
     <string name="LgBannerNewMessage">New message</string>
+    <string name="LgQuanta">Quanta · chat confirmations</string>
+    <string name="LgConfirmJoin">Confirm before joining groups and channels</string>
+    <string name="LgRequestToJoin">Request to join</string>
+    <string name="LgConfirmForwardDraft">Send %1$d forwarded message(s) to this chat?</string>
+    <string name="LgBannerAction">Banner button action</string>
+    <string name="LgBannerButtonLabel">Open button label</string>
+    <string name="LgResetBannerLabel">Reset</string>
 </resources>

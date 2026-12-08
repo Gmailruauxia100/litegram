@@ -52,4 +52,11 @@
     <string name="LgBannerPreview">Показать пример</string>
     <string name="LgBannerPreviewText">Смахните баннер в сторону, чтобы закрыть его.</string>
     <string name="LgBannerNewMessage">Новое сообщение</string>
+    <string name="LgQuanta">Quanta · подтверждения в чатах</string>
+    <string name="LgConfirmJoin">Подтверждать вступление в группы и каналы</string>
+    <string name="LgRequestToJoin">Подать заявку</string>
+    <string name="LgConfirmForwardDraft">Отправить пересылку в этот чат? Сообщений: %1$d</string>
+    <string name="LgBannerAction">Действие кнопки на баннере</string>
+    <string name="LgBannerButtonLabel">Текст кнопки «Открыть»</string>
+    <string name="LgResetBannerLabel">Сбросить</string>
 </resources>

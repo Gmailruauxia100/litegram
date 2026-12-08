@@ -50,6 +50,10 @@ public class AboutHeaderCell extends LinearLayout {
     }
 
     public AboutHeaderCell(Context context) {
+        this(context, R.drawable.exteraless_original_avatar, R.string.OpenExtera);
+    }
+
+    public AboutHeaderCell(Context context, int image, int name) {
         super(context);
         setOrientation(VERTICAL);
         setGravity(Gravity.CENTER);
@@ -65,7 +69,7 @@ public class AboutHeaderCell extends LinearLayout {
         };
         logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
         logo.setBackgroundColor(LOGO_BACKGROUND);
-        logo.setImageResource(R.drawable.exteraless_icon);
+        logo.setImageResource(image);
         logo.setOnLongClickListener(v -> {
             IconPacksConfig.toggleSystemIconShape();
             IconShapeHelper.invalidate();
@@ -84,7 +88,7 @@ public class AboutHeaderCell extends LinearLayout {
         title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
         title.setGravity(Gravity.CENTER);
         title.setSingleLine(true);
-        title.setText(LocaleController.getString(R.string.OpenExtera));
+        title.setText(LocaleController.getString(name));
         addView(title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL, 50, 16, 50, 0));
 

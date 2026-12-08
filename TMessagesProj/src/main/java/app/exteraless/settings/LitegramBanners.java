@@ -23,11 +23,13 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.TLObject;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.DialogsActivity;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.MainTabsActivity;
+import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.Forum.ForumUtilities;
@@ -121,7 +123,7 @@ public final class LitegramBanners {
                 && !message.isSecretMedia() && !message.isSensitive() && !TextUtils.isEmpty(message.messageText)) {
             body = message.messageText.subSequence(0, Math.min(256, message.messageText.length()));
         }
-        show(visible, title, body, () -> open(message));
+        show(visible, title, body, chat != null ? chat : user, account, message);
         if (bannerOption("sound") && !message.messageOwner.silent) playSound();
     }
 
@@ -150,16 +152,58 @@ public final class LitegramBanners {
     }
 
     public static void preview(BaseFragment fragment) {
-        show(fragment, getString(R.string.LgInAppBanners), getString(R.string.LgBannerPreviewText), null);
+        int account = fragment.getCurrentAccount();
+        show(fragment, getString(R.string.LgInAppBanners), getString(R.string.LgBannerPreviewText),
+                UserConfig.getInstance(account).getCurrentUser(), account, null);
         if (bannerOption("sound")) playSound();
     }
 
-    private static void show(BaseFragment fragment, String title, CharSequence content, Runnable open) {
-        Bulletin bulletin = BulletinFactory.of(fragment).createSimpleBulletin(title, content).setDuration(4500);
-        if (open != null) {
-            bulletin.getLayout().setOnClickListener(v -> {
+    private static void show(BaseFragment fragment, String title, CharSequence content, TLObject peer,
+                             int account, MessageObject message) {
+        BulletinFactory factory = BulletinFactory.of(fragment);
+        Bulletin.TwoLineBackupLayout layout = new Bulletin.TwoLineBackupLayout(factory.getContext(), fragment.getResourceProvider());
+        layout.titleTextView.setText(title);
+        layout.titleTextView.setSingleLine(true);
+        layout.titleTextView.setEllipsize(TextUtils.TruncateAt.END);
+        layout.subtitleTextView.setText(content);
+        layout.subtitleTextView.setMaxLines(2);
+        layout.subtitleTextView.setEllipsize(TextUtils.TruncateAt.END);
+        if (peer != null) {
+            AvatarDrawable placeholder = new AvatarDrawable();
+            if (peer instanceof TLRPC.Chat chat) placeholder.setInfo(account, chat);
+            else if (peer instanceof TLRPC.User user) placeholder.setInfo(account, user);
+            layout.imageView.getImageReceiver().setCurrentAccount(account);
+            layout.imageView.setRoundRadius(AndroidUtilities.dp(16));
+            layout.imageView.setForUserOrChat(peer, placeholder);
+        } else {
+            layout.hideImage();
+        }
+
+        LitegramSettingsActivity.BannerAction action = LitegramSettingsActivity.bannerAction();
+        if (action != LitegramSettingsActivity.BannerAction.NONE) {
+            CharSequence label = action == LitegramSettingsActivity.BannerAction.OPEN
+                    ? LitegramSettingsActivity.openLabel() : getString(action.label);
+            Bulletin.UndoButton button = new Bulletin.UndoButton(factory.getContext(), true, fragment.getResourceProvider())
+                    .setText(label).setUndoAction(() -> {
+                        if (message == null || eligibleFragment() == null) return;
+                        switch (action) {
+                            case OPEN -> open(message);
+                            case READ -> MessagesController.getInstance(account).markDialogAsRead(
+                                    message.getDialogId(), message.getId(), message.getId(), message.messageOwner.date,
+                                    false, message.getTopicId(), 0, true, 0);
+                        }
+                    });
+            button.undoTextView.setSingleLine(true);
+            button.undoTextView.setEllipsize(TextUtils.TruncateAt.END);
+            button.undoTextView.setMaxWidth(AndroidUtilities.dp(96));
+            layout.setButton(button);
+        }
+
+        Bulletin bulletin = factory.create(layout, 4500);
+        if (message != null) {
+            layout.setOnClickListener(v -> {
                 bulletin.hide();
-                open.run();
+                open(message);
             });
         }
         bulletin.show(!bannerOption("bottom"));

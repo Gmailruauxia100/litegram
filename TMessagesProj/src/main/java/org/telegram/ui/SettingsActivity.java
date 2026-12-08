@@ -879,10 +879,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (app.exteraless.general.GeneralConfig.showNagramSettings()) {
             items.add(SettingCell.Factory.of(100, 0xFF3CCFFF, 0xFF007AFF, R.drawable.filled_profile_settings, getString(R.string.NekoSettings)));
         }
-        // Как в exteraGram 12.9.0 (SettingsActivity.java:899): знак приложения вместо
-        // шестерёнки, акцент фирменного цвета на обе точки градиента.
-        items.add(SettingCell.Factory.of(-1, 0xFF993C38, 0xFF993C38, R.drawable.exteraless_icon_tile, getString(R.string.OpenExteraPreferences), getString(R.string.OpenExteraInfo)));
-        items.add(SettingCell.Factory.of(102, 0xFF5865D8, 0xFF5865D8, R.drawable.msg_settings, getString(R.string.LgSettings), getString(R.string.LgSettingsSummary)));
+        items.add(SettingCell.Factory.of(-1, 0xFF993C38, 0xFF993C38, R.drawable.exteraless_original_avatar, getString(R.string.OpenExteraPreferences), getString(R.string.OpenExteraInfo)));
+        items.add(SettingCell.Factory.of(102, 0xFF5865D8, 0xFF5865D8, R.drawable.exteraless_icon, getString(R.string.LgSettings), getString(R.string.LgSettingsSummary)));
         items.add(UItem.asShadow(null));
         final boolean walletAbove = getConnectionsManager().getCurrentTime() - 1791538462 < 4 * 7 * 24 * 60 * 60;
         if (walletAbove && getMessagesController().config.walletAvailable.get()) {
@@ -1502,6 +1500,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             iconView.setImageResource(icon);
             applyIconColors(iconView, iconBackground, iconColorTop, iconColorBottom, resourcesProvider);
+            boolean avatar = icon == R.drawable.exteraless_original_avatar || icon == R.drawable.exteraless_icon;
+            if (avatar) iconView.clearColorFilter();
+            iconView.setScaleType(avatar ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
+            iconView.setBackground(avatar ? Theme.createRoundRectDrawable(dp(18), 0xffffffff) : null);
+            iconView.setClipToOutline(avatar);
             final int iconSize = dp(iconBackground.isCircle() && !mini ? 36 : 28);
             final ViewGroup.LayoutParams iconParams = iconLayout.getLayoutParams();
             if (iconParams != null && iconParams.width != iconSize) {

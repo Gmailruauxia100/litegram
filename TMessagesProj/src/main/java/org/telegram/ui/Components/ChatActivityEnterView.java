@@ -12237,7 +12237,29 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     protected boolean sendMessageInternal(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars, boolean allowConfirm, SendMessageInternalParams internalParams) {
+        return sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, payStars, allowConfirm, internalParams, false);
+    }
+
+    private boolean sendMessageInternal(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars,
+                                        boolean allowConfirm, SendMessageInternalParams internalParams, boolean forwardConfirmed) {
         if (app.exteraless.privacy.BotAccountRouter.guardComposer(parentFragment, currentAccount, dialog_id)) return true;
+        ChatActivity chat = parentFragment;
+        if (allowConfirm && !forwardConfirmed && chat != null && chat.getParentActivity() != null
+                && app.exteraless.settings.LitegramSettingsActivity.confirmForwards()) {
+            ArrayList<MessageObject> selected = chat.getSelectedForwardDraftMessages();
+            if (!selected.isEmpty()) {
+                chat.showDialog(new AlertDialog.Builder(chat.getParentActivity(), resourcesProvider)
+                        .setTitle(LocaleController.getString(R.string.Forward))
+                        .setMessage(LocaleController.formatString(R.string.LgConfirmForwardDraft, selected.size()))
+                        .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                        .setPositiveButton(LocaleController.getString(R.string.Send), (dialog, which) -> {
+                            if (parentFragment == chat && !chat.isFinished && selected.equals(chat.getSelectedForwardDraftMessages())) {
+                                sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, payStars, allowConfirm, internalParams, true);
+                            }
+                        }).create());
+                return true;
+            }
+        }
         final boolean allowConfirmFinal = allowConfirm && !animatorEphemeralMessageVisibility.getValue();
 
         final Runnable send = () -> {
