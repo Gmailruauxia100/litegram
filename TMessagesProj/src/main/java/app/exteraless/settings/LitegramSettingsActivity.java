@@ -2,7 +2,11 @@ package app.exteraless.settings;
 
 import static org.telegram.messenger.LocaleController.getString;
 
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.view.Gravity;
 import android.content.SharedPreferences;
 import android.view.View;
@@ -35,6 +39,7 @@ public class LitegramSettingsActivity extends BaseFragment {
 
     private static final int QUANTA = 11, BANNER_ACTION = 12, BANNER_LABEL = 13, CONFIRM_JOIN = 14;
     private static final int HIDE_BOT_OPEN = 15, TYPING_STICKER = 16, HIDE_BIRTHDAYS = 17;
+    private static final int SOUND_CHOICE = 18, PICK_AUDIO = 7193;
     private static final String ACTION_KEY = "litegram_banner_action";
     private static final String LABEL_KEY = "litegram_banner_open_label";
 
@@ -174,6 +179,9 @@ public class LitegramSettingsActivity extends BaseFragment {
             items.add(UItem.asHeader(getString(R.string.LgBannerDisplay)));
             adapter.whiteSectionStart();
             for (int i : new int[]{10, 12, 13}) toggle(items, i);
+            if (bannerOption("sound")) {
+                items.add(UItem.asButton(SOUND_CHOICE, getString(R.string.LgBannerTone), getString(BannerSound.selected().label)));
+            }
             items.add(UItem.asButton(BANNER_ACTION, getString(R.string.LgBannerAction), getString(bannerAction().label)));
             if (bannerAction() == BannerAction.OPEN) {
                 items.add(UItem.asButton(BANNER_LABEL, getString(R.string.LgBannerButtonLabel), openLabel()));
@@ -213,6 +221,44 @@ public class LitegramSettingsActivity extends BaseFragment {
         items.add(UItem.asCheck(HIDE_CHANNEL, getString(R.string.OEChatsHideReactionsChannels)).setChecked(ChatsConfig.hideReactionsInChannels.Bool()));
         items.add(UItem.asButton(APPEARANCE, getString(R.string.OpenExteraAppearance)));
         adapter.whiteSectionEnd();
+    }
+
+    private void chooseSound() {
+        BannerSound[] sounds = BannerSound.values();
+        String[] labels = new String[sounds.length];
+        for (int i = 0; i < sounds.length; i++) labels[i] = getString(sounds[i].label);
+        showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                .setTitle(getString(R.string.LgBannerTone))
+                .setItems(labels, (dialog, index) -> {
+                    BannerSound sound = sounds[index];
+                    if (sound == BannerSound.CUSTOM) {
+                        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                .addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                        try {
+                            startActivityForResult(intent, PICK_AUDIO);
+                        } catch (ActivityNotFoundException e) {
+                            BannerSound.reportFailure();
+                        }
+                    } else {
+                        sound.select(null);
+                        list.adapter.update(true);
+                    }
+                }).create());
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        super.onActivityResultFragment(requestCode, resultCode, data);
+        if (requestCode != PICK_AUDIO || resultCode != Activity.RESULT_OK || data == null) return;
+        Uri uri = data.getData();
+        if (uri == null || !"content".equals(uri.getScheme())) return;
+        try {
+            BannerSound.CUSTOM.select(uri);
+            if (list != null) list.adapter.update(true);
+        } catch (SecurityException e) {
+            BannerSound.reportFailure();
+        }
     }
 
     private void chooseBannerAction() {
@@ -266,6 +312,7 @@ public class LitegramSettingsActivity extends BaseFragment {
                 list.adapter.update(true);
             }
             case BANNER_ACTION -> chooseBannerAction();
+            case SOUND_CHOICE -> chooseSound();
             case BANNER_LABEL -> editBannerLabel();
             case APPEARANCE -> presentFragment(new OpenExteraAppearanceActivity());
             case HIDE_PRIVATE -> ChatsConfig.hideReactionsInPrivate.setConfigBool(!ChatsConfig.hideReactionsInPrivate.Bool());

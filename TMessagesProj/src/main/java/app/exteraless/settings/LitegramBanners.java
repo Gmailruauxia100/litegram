@@ -3,12 +3,7 @@ package app.exteraless.settings;
 import static app.exteraless.settings.LitegramSettingsActivity.bannerOption;
 import static org.telegram.messenger.LocaleController.getString;
 
-import android.content.Context;
-import android.media.AudioAttributes;
-import android.media.AudioManager;
-import android.media.SoundPool;
 import android.os.Bundle;
-import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.LruCache;
 
@@ -71,11 +66,6 @@ public final class LitegramBanners {
 
     private static final Runnable flush = LitegramBanners::showPending;
     private static MessageObject pending;
-    private static SoundPool sound;
-    private static int soundId;
-    private static boolean soundReady;
-    private static long soundTime;
-
     private LitegramBanners() {}
 
     public static void onMessages(int account, long dialogId, List<MessageObject> messages) {
@@ -160,7 +150,7 @@ public final class LitegramBanners {
             if (!show(visible, title, body, chat != null ? chat : user, account, message)) return;
             presenters.put(id, Presenter.BANNER);
         }
-        if (bannerOption("sound") && !message.messageOwner.silent) playSound();
+        if (bannerOption("sound") && !message.messageOwner.silent) BannerSound.play(false);
     }
 
     private static void open(MessageObject message) {
@@ -194,28 +184,5 @@ public final class LitegramBanners {
             MessagesController.getInstance(account).markDialogAsRead(message.getDialogId(), message.getId(),
                     message.getId(), message.messageOwner.date, false, message.getTopicId(), 0, true, 0);
         });
-    }
-
-    private static void playSound() {
-        Context context = ApplicationLoader.applicationContext;
-        AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
-        if (audio == null || audio.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) return;
-        long now = SystemClock.elapsedRealtime();
-        if (now - soundTime < 1300) return;
-        soundTime = now;
-        if (sound == null) {
-            sound = new SoundPool.Builder().setMaxStreams(1).setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
-            sound.setOnLoadCompleteListener((pool, sample, status) -> {
-                soundReady = status == 0;
-                if (soundReady && !ApplicationLoader.mainInterfacePaused && !SharedConfig.appLocked
-                        && audio.getRingerMode() == AudioManager.RINGER_MODE_NORMAL && bannerOption("sound")) {
-                    pool.play(sample, .45f, .45f, 1, 0, 1f);
-                }
-            });
-            soundId = sound.load(context, R.raw.litegram_chime, 1);
-        } else if (soundReady) {
-            sound.play(soundId, .45f, .45f, 1, 0, 1f);
-        }
     }
 }

@@ -36,4 +36,8 @@
     <string name="LgHideBotOpen">Скрыть кнопку «Открыть» у ботов в списке чатов</string>
     <string name="LgTypingSticker">Показывать «печатает» при выборе стикера</string>
     <string name="LgHideBirthdays">Скрыть напоминания о днях рождения контактов в списке чатов</string>
+    <string name="LgBannerTone">Мелодия уведомления</string>
+    <string name="LgSystemSound">Системный звук уведомлений</string>
+    <string name="LgDiscordSound">Discord</string>
+    <string name="LgSoundUnavailable">Не удалось открыть мелодию. Выберите другой аудиофайл.</string>
 </resources>

@@ -36,4 +36,8 @@
     <string name="LgHideBotOpen">Hide the Open button for bots in the chat list</string>
     <string name="LgTypingSticker">Show typing while choosing a sticker</string>
     <string name="LgHideBirthdays">Hide birthday reminders for contacts in the chat list</string>
+    <string name="LgBannerTone">Notification tone</string>
+    <string name="LgSystemSound">System notification sound</string>
+    <string name="LgDiscordSound">Discord</string>
+    <string name="LgSoundUnavailable">Could not open the notification sound. Choose another audio file.</string>
 </resources>
