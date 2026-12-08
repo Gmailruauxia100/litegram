@@ -496,7 +496,7 @@ public class ConnectionsManager extends BaseController {
                     || normalizedObject instanceof TLRPC.TL_upload_getCdnFile);
             AtomicLong downloadSentAt = fileDownload ? new AtomicLong(-1) : null;
             WriteToSocketDelegate writeCallback = fileDownload ? () -> {
-                downloadSentAt.set(SystemClock.elapsedRealtime());
+                downloadSentAt.compareAndSet(-1, SystemClock.elapsedRealtime());
                 if (onWriteToSocket != null) {
                     onWriteToSocket.run();
                 }
@@ -536,8 +536,7 @@ public class ConnectionsManager extends BaseController {
                     if (resp != null && downloadSentAt != null && responseSize >= NetworkProfiler.MIN_DOWNLOAD_SAMPLE_BYTES) {
                         long sentAt = downloadSentAt.get();
                         if (sentAt >= 0) {
-                            profiler.noteDownload(networkGeneration, responseSize, responseReceivedAt - sentAt,
-                                    native_getCurrentPingTime(currentAccount));
+                            profiler.noteDownload(networkGeneration, responseSize, responseReceivedAt - sentAt);
                         }
                     }
                     if ((connectionType & ConnectionTypeDownload) != 0 && VideoPlayer.activePlayers.isEmpty()) {

@@ -74,7 +74,9 @@ public final class TrafficPolicy {
     private long connectingSince = -1;
     private long lastConnectionRetry = -RECONNECT_LIMIT_MS;
     private long reconnectGuardUntil;
-    private long probeGuardUntil;
+    private long textGuardUntil;
+    private String textReason = "";
+    private int account = -1;
     private TelegramSpeedProbe.Result lastProbe;
 
     private TrafficPolicy() {
@@ -112,8 +114,10 @@ public final class TrafficPolicy {
 
     private synchronized void onNetworkSample(NetworkProfiler profiler) {
         long now = SystemClock.elapsedRealtime();
+        if (account >= 0 && account != UserConfig.selectedAccount) profiler.resetConnectionMeasurements();
         var observations = profiler.getObservations();
-        if (generation != observations.generation()) {
+        if (generation != observations.generation() || account != UserConfig.selectedAccount) {
+            account = UserConfig.selectedAccount;
             generation = observations.generation();
             logDiagnostic("route=" + generation + " network=" + profiler.getNetworkName());
             bandwidth.reset();
@@ -122,7 +126,7 @@ public final class TrafficPolicy {
             lastPing = null;
             connectingSince = -1;
             reconnectGuardUntil = 0;
-            probeGuardUntil = 0;
+            textGuardUntil = 0;
         }
         bandwidth.expire(now);
         ping.expire(now);
@@ -137,7 +141,10 @@ public final class TrafficPolicy {
             lastPing = observations.ping();
             double pingMs = lastPing.value();
             logDiagnostic("ping=" + Math.round(pingMs) + " ms");
-            if (pingMs >= (ping.mode == Mode.LITE ? 1_100 : 1_400)) {
+            if (pingMs >= 4_000) {
+                guardText(now, "telegram-ping " + Math.round(pingMs) + "ms");
+                ping.confirm(Mode.TEXT, now);
+            } else if (pingMs >= (ping.mode == Mode.LITE ? 1_100 : 1_400)) {
                 ping.observe(Mode.LITE, now);
             } else if (pingMs >= (ping.mode == Mode.FULL ? 700 : 500)) {
                 ping.observe(Mode.ECO, now);
@@ -149,6 +156,7 @@ public final class TrafficPolicy {
             if (connectingSince < 0) {
                 connectingSince = now;
             } else if (now - connectingSince >= RECONNECT_LIMIT_MS) {
+                if (now - connectingSince >= 2 * RECONNECT_LIMIT_MS) guardText(now, "reconnecting");
                 reconnectGuardUntil = now + RECONNECT_RECOVERY_MS;
                 if (!ApplicationLoader.mainInterfacePaused && now - lastConnectionRetry >= 30_000
                         && ConnectionsManager.retryWaitingForNetworkWithPendingText()) {
@@ -158,6 +166,10 @@ public final class TrafficPolicy {
         } else {
             connectingSince = -1;
         }
+        if (UserConfig.getInstance(account).isClientActivated()) {
+            long pendingMs = SendMessagesHelper.getInstance(account).oldestPendingTextAge(now);
+            if (pendingMs >= RECONNECT_LIMIT_MS) guardText(now, "unconfirmed-text");
+        }
         speedProbe.update(profiler, auto);
         var result = speedProbe.getResult();
         if (result != lastProbe) {
@@ -165,9 +177,8 @@ public final class TrafficPolicy {
             logDiagnostic("probe=" + result.status() + " kbps=" + result.kbps());
             if (result.status() == TelegramSpeedProbe.Status.READY) {
                 observeSpeed(result.kbps(), true, now);
-                probeGuardUntil = 0;
-            } else if (result.status() == TelegramSpeedProbe.Status.TIMED_OUT && auto) {
-                probeGuardUntil = now + PROBE_TIMEOUT_RECOVERY_MS;
+            } else if (result.status() == TelegramSpeedProbe.Status.TIMED_OUT) {
+                guardText(now, "telegram-probe-timeout");
             }
         }
         if (auto) {
@@ -178,16 +189,18 @@ public final class TrafficPolicy {
     private void observeSpeed(double kbps, boolean probe, long now) {
         Mode measured = bandwidthMode(kbps);
         logDiagnostic((probe ? "test=" : "transfer=") + Math.round(kbps) + " kbps");
-        if (measured == Mode.TEXT && bandwidth.mode != Mode.TEXT && bandwidth.candidate != Mode.TEXT) {
+        if (kbps < thresholdLiteKbps * .5) {
+            bandwidth.confirm(Mode.TEXT, now);
+            if (auto) speedProbe.scheduleConfirmation(now);
+        } else if (measured == Mode.TEXT && bandwidth.mode != Mode.TEXT && bandwidth.candidate != Mode.TEXT) {
             bandwidth.confirm(Mode.LITE, now);
             bandwidth.candidate = Mode.TEXT;
             if (auto) {
                 speedProbe.scheduleConfirmation(now);
             }
-        } else if (probe) {
-            bandwidth.confirm(measured, now);
         } else {
             bandwidth.observe(measured, now);
+            if (auto && bandwidth.candidate != null) speedProbe.scheduleConfirmation(now);
         }
     }
 
@@ -204,11 +217,18 @@ public final class TrafficPolicy {
         return Mode.TEXT;
     }
 
+    private void guardText(long now, String reason) {
+        if (now >= textGuardUntil || !reason.equals(textReason)) logDiagnostic("text-guard=" + reason);
+        textGuardUntil = now + PROBE_TIMEOUT_RECOVERY_MS;
+        textReason = reason;
+    }
+
     private Mode automaticMode(long now, boolean connected) {
+        if (now < textGuardUntil) return Mode.TEXT;
         if (!connected) {
             return Mode.ECO;
         }
-        Mode connectionMode = now < Math.max(reconnectGuardUntil, probeGuardUntil) ? Mode.LITE : ping.mode;
+        Mode connectionMode = now < reconnectGuardUntil && ping.mode.ordinal() < Mode.LITE.ordinal() ? Mode.LITE : ping.mode;
         return connectionMode.ordinal() > bandwidth.mode.ordinal() ? connectionMode : bandwidth.mode;
     }
 
@@ -216,7 +236,9 @@ public final class TrafficPolicy {
         if (mode == current) {
             return;
         }
-        logDiagnostic("mode=" + current + "->" + mode + " auto=" + auto + " bandwidth=" + bandwidth.mode + " latency=" + ping.mode);
+        logDiagnostic("mode=" + current + "->" + mode + " auto=" + auto + " bandwidth=" + bandwidth.mode + " latency=" + ping.mode
+                + " reason=" + (!auto ? "manual" : SystemClock.elapsedRealtime() < textGuardUntil ? textReason
+                : SystemClock.elapsedRealtime() < reconnectGuardUntil ? "reconnecting" : "measurements"));
         current = mode;
         for (Listener listener : listeners) {
             try {

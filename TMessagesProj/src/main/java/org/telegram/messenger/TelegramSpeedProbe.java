@@ -9,14 +9,12 @@ import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.concurrent.atomic.AtomicLong;
 
 /** A bounded download through the account's existing MTProto transport. All state is owned by the UI thread. */
 public final class TelegramSpeedProbe {
 
-    private static final int BASELINE_BYTES = 4 * 1024;
     private static final int SAMPLE_BYTES = 64 * 1024;
-    private static final int MIN_SAMPLE_DIFFERENCE = 12 * 1024;
+    private static final int MIN_SAMPLE_BYTES = 16 * 1024;
     private static final long REQUEST_TIMEOUT_MS = 8_000;
     private static final long AUTO_INTERVAL_MS = 3 * 60_000;
     private static final long MIN_AUTO_INTERVAL_MS = 25_000;
@@ -106,7 +104,7 @@ public final class TelegramSpeedProbe {
         lastStartedAt = now;
         result = new Result(Status.RUNNING, 0);
         active = new Run(ConnectionsManager.getInstance(account), source, automatic, !automatic);
-        request(active, BASELINE_BYTES);
+        request(active);
     }
 
     private Status probeBlock(boolean connected) {
@@ -146,33 +144,32 @@ public final class TelegramSpeedProbe {
         return null;
     }
 
-    private void request(Run run, int limit) {
+    private void request(Run run) {
         TLRPC.TL_inputPeerPhotoFileLocation location = new TLRPC.TL_inputPeerPhotoFileLocation();
         location.peer = run.source.peer();
         location.photo_id = run.source.photoId();
         location.big = true;
         TLRPC.TL_upload_getFile request = new TLRPC.TL_upload_getFile();
         request.location = location;
-        request.limit = limit;
-        AtomicLong sentAt = new AtomicLong(-1);
+        request.limit = SAMPLE_BYTES;
+        long startedAt = SystemClock.elapsedRealtime();
         run.timeout = () -> {
             if (active == run) {
                 run.manager.cancelRequest(run.token, true);
-                finish(run, sentAt.get() >= 0 ? Status.TIMED_OUT : Status.WAITING_FOR_TELEGRAM, 0);
+                finish(run, Status.TIMED_OUT, 0);
             }
         };
         run.token = run.manager.sendRequest(request, (response, error) -> {
-            long sent = sentAt.get();
-            long elapsed = sent < 0 ? 0 : Math.max(1, SystemClock.elapsedRealtime() - sent);
+            long elapsed = SystemClock.elapsedRealtime() - startedAt;
             int bytes = response instanceof TLRPC.TL_upload_file file && file.bytes != null ? file.bytes.limit() : -1;
-            handler.post(() -> onResponse(run, limit, bytes, elapsed));
-        }, null, () -> sentAt.set(SystemClock.elapsedRealtime()),
+            handler.post(() -> onResponse(run, bytes, elapsed));
+        }, null, null,
                 ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagDoNotWaitFloodWait,
                 run.source.dcId(), ConnectionsManager.ConnectionTypeDownload, true);
         handler.postDelayed(run.timeout, REQUEST_TIMEOUT_MS);
     }
 
-    private void onResponse(Run run, int limit, int bytes, long elapsed) {
+    private void onResponse(Run run, int bytes, long elapsed) {
         if (active != run) {
             return;
         }
@@ -183,14 +180,11 @@ public final class TelegramSpeedProbe {
             finish(run, Status.IDLE, 0);
         } else if (block != null) {
             finish(run, run.automatic ? Status.IDLE : block, 0);
-        } else if (bytes < 0 || bytes > limit || elapsed <= 0) {
+        } else if (bytes < 0 || bytes > SAMPLE_BYTES || elapsed <= 0) {
             finish(run, Status.UNAVAILABLE, 0);
-        } else if (limit == BASELINE_BYTES && bytes == BASELINE_BYTES) {
-            run.baselineMs = elapsed;
-            request(run, SAMPLE_BYTES);
-        } else if (limit == SAMPLE_BYTES && bytes >= BASELINE_BYTES + MIN_SAMPLE_DIFFERENCE) {
-            long transferMs = Math.max(1, elapsed - Math.min(run.baselineMs, 1_000));
-            long kbps = Math.max(1, Math.round((bytes - BASELINE_BYTES) * 8.0 / transferMs));
+        } else if (bytes >= MIN_SAMPLE_BYTES) {
+            long kbps = Math.max(1, Math.round(bytes * 8.0 / elapsed));
+            TrafficPolicy.getInstance().logDiagnostic("telegram-file bytes=" + bytes + " elapsed_ms=" + elapsed);
             finish(run, Status.READY, kbps);
         } else {
             if (undersizedPhotos.size() == 16) {
@@ -202,7 +196,7 @@ public final class TelegramSpeedProbe {
             if (alternate != null) {
                 // Manual tests can try one more photo. Automatic tests keep a single-source budget.
                 active = new Run(run.manager, alternate, false, false);
-                request(active, BASELINE_BYTES);
+                request(active);
             } else {
                 finish(run, Status.NO_SAMPLE, 0);
             }
@@ -230,7 +224,6 @@ public final class TelegramSpeedProbe {
         final Source source;
         final boolean automatic;
         final boolean allowAlternateSource;
-        long baselineMs;
         int token;
         Runnable timeout;
 

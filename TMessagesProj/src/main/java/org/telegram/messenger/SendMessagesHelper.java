@@ -147,7 +147,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     private final HashMap<String, ArrayList<DelayedMessage>> delayedMessages = new HashMap<>();
     private final SparseArray<MessageObject> unsentMessages = new SparseArray<>();
     private final SparseArray<TLRPC.Message> sendingMessages = new SparseArray<>();
-    private final HashSet<Integer> pendingTextMessages = new HashSet<>();
+    private final HashMap<Integer, Long> pendingTextMessages = new HashMap<>();
     private final SparseArray<TLRPC.Message> editingMessages = new SparseArray<>();
     private final SparseArray<TLRPC.Message> uploadMessages = new SparseArray<>();
     private final LongSparseArray<Integer> sendingMessagesIdDialogs = new LongSparseArray<>();
@@ -7768,6 +7768,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
     }
 
+    public long oldestPendingTextAge(long now) {
+        long oldest = now;
+        for (long started : pendingTextMessages.values()) oldest = Math.min(oldest, started);
+        return now - oldest;
+    }
+
     public boolean hasPendingTextMessages() {
         return !pendingTextMessages.isEmpty();
     }
@@ -8300,11 +8306,18 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
 
         int requestFlags = ConnectionsManager.RequestFlagCanCompress | ConnectionsManager.RequestFlagInvokeAfter;
-        if (!scheduled && req instanceof TLRPC.TL_messages_sendMessage text && text.rich_message == null) {
-            pendingTextMessages.add(newMsgObj.id);
+        final boolean trackText = !scheduled && req instanceof TLRPC.TL_messages_sendMessage text && text.rich_message == null;
+        final long startedAt = trackText ? SystemClock.elapsedRealtime() : 0;
+        if (trackText) {
+            pendingTextMessages.putIfAbsent(newMsgObj.id, startedAt);
+            TrafficPolicy.getInstance().logDiagnostic("text-request=queued");
             requestFlags |= ConnectionsManager.RequestFlagPrioritizeText;
         }
         newMsgObj.reqId = getConnectionsManager().sendRequest(req, (response, error) -> {
+            if (trackText) {
+                String outcome = error != null ? "rpc-error-" + error.code : response != null ? "server-response" : "empty-response";
+                TrafficPolicy.getInstance().logDiagnostic("text-request=" + outcome + " elapsed_ms=" + (SystemClock.elapsedRealtime() - startedAt));
+            }
             if (scheduled) app.exteraless.chats.ScheduledGuard.sent(currentAccount, response);
             if (error != null && (req instanceof TLRPC.TL_messages_sendMedia || req instanceof TL_ephemeral.TL_sendMessage || req instanceof TLRPC.TL_messages_editMessage || req instanceof TLRPC.TL_messages_addPollAnswer) && FileRefController.isFileRefError(error.text)) {
                 if (FileRefController.isFileRefErrorCover(error.text)) {

@@ -159,11 +159,10 @@ public final class NetworkProfiler {
     }
 
     /** Use file data only, timed from the native send callback. Small replies mostly measure latency. */
-    public synchronized void noteDownload(int generation, int bytes, long elapsedMs, int pingMs) {
+    public synchronized void noteDownload(int generation, int bytes, long elapsedMs) {
         Observations previous = observations;
         if (generation == previous.generation() && bytes >= MIN_DOWNLOAD_SAMPLE_BYTES && elapsedMs > 0) {
-            long transferMs = Math.max(1, elapsedMs - Math.max(0, pingMs));
-            observations = new Observations(generation, new Observation(bytes * 8.0 / transferMs),
+            observations = new Observations(generation, new Observation(bytes * 8.0 / elapsedMs),
                     previous.transfer(), previous.ping());
         }
     }
