@@ -8,6 +8,8 @@
 
 package org.telegram.messenger;
 
+import app.exteraless.settings.LitegramBanners;
+
 import app.exteraless.notifications.NotificationsHelper;
 
 import android.annotation.SuppressLint;
@@ -4813,11 +4815,17 @@ public class NotificationsController extends BaseController implements Notificat
             }
 
             DialogNotificationSettings dialogSettings = computeDialogNotificationSettings(preferences, dialog_id, topicId, story, lastMessageObject != null && lastMessageObject.isReactionPush, lastMessageObject != null && lastMessageObject.isStoryReactionPush, chatId, userId, isChannel, notifyDisabled);
-            notifyDisabled = dialogSettings.notifyDisabled;
+            boolean bannerShown = LitegramBanners.routeSystemAlert(lastMessageObject,
+                    !dialogSettings.notifyDisabled && dialogSettings.isInApp);
+            if (bannerShown) {
+                silent = 1;
+                mBuilder.setSilent(true);
+            }
+            notifyDisabled = dialogSettings.notifyDisabled || bannerShown;
             vibrate = dialogSettings.vibrate;
             soundPath = dialogSettings.soundPath;
             isInternalSoundFile = dialogSettings.isInternalSoundFile;
-            ledColor = dialogSettings.ledColor;
+            ledColor = bannerShown ? 0 : dialogSettings.ledColor;
             importance = dialogSettings.importance;
             String defaultPath = Settings.System.DEFAULT_NOTIFICATION_URI.getPath();
             boolean isDefault = dialogSettings.isDefault;
@@ -6003,12 +6011,17 @@ public class NotificationsController extends BaseController implements Notificat
             }
 
             String channelId = null;
+            boolean bannerShown = LitegramBanners.shownInApp(lastMessageObject);
+            if (bannerShown) builder.setSilent(true).setPriority(NotificationCompat.PRIORITY_LOW);
             if (Build.VERSION.SDK_INT >= 26) {
                 if (useSummaryNotification) {
-                    boolean alerts = !isSilent && (dialogKey.story ? chatType == TYPE_STORIES : chatType != TYPE_STORIES && dialogId == lastDialogId && topicId == lastTopicId);
+                    boolean alerts = !bannerShown && !isSilent && (dialogKey.story ? chatType == TYPE_STORIES : chatType != TYPE_STORIES && dialogId == lastDialogId && topicId == lastTopicId);
                     builder.setGroupAlertBehavior(alerts ? NotificationCompat.GROUP_ALERT_CHILDREN : NotificationCompat.GROUP_ALERT_SUMMARY);
                     builder.setOnlyAlertOnce(!alerts);
-                    builder.setChannelId(channelId = validateChannelIdForDialog(dialogId, topicId, dialogKey.story, lastMessageObject, chat != null ? chat.id : 0, chat == null ? dialogId : 0, isChannel, name));
+                    builder.setChannelId(channelId = bannerShown
+                            ? validateChannelId(dialogId, topicId, name, new long[]{0, 0}, 0, null,
+                                    NotificationManager.IMPORTANCE_LOW, false, true, true, chatType)
+                            : validateChannelIdForDialog(dialogId, topicId, dialogKey.story, lastMessageObject, chat != null ? chat.id : 0, chat == null ? dialogId : 0, isChannel, name));
                 } else {
                     setNotificationChannel(mainNotification, builder, useSummaryNotification);
                     channelId = mainNotification.getChannelId();

@@ -12,6 +12,8 @@ import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.LruCache;
 
+import androidx.core.app.NotificationManagerCompat;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ChatObject;
@@ -35,6 +37,38 @@ import java.util.List;
 
 public final class LitegramBanners {
     private static final LruCache<String, Boolean> seen = new LruCache<>(128);
+    // A push and a live update can arrive on different threads for the same message.
+    private enum Presenter { BANNER, SYSTEM }
+    private static final LruCache<String, Presenter> presenters = new LruCache<>(512);
+
+    private static String key(MessageObject message) {
+        return message.currentAccount + ":" + message.getDialogId() + ":" + message.getId();
+    }
+
+    private static boolean recentMessage(MessageObject message) {
+        return message != null && message.getId() > 0 && !message.isStoryPush && !message.isReactionPush
+                && !message.isStoryReactionPush && !message.isLiveStoryPush && !message.isOauthPush
+                && org.telegram.tgnet.ConnectionsManager.getInstance(message.currentAccount).getCurrentTime()
+                        - message.messageOwner.date <= 120;
+    }
+
+    public static boolean shownInApp(MessageObject message) {
+        return recentMessage(message) && presenters.get(key(message)) == Presenter.BANNER;
+    }
+
+    public static boolean routeSystemAlert(MessageObject message, boolean mayAlert) {
+        if (!recentMessage(message)) return false;
+        synchronized (presenters) {
+            String id = key(message);
+            if (presenters.get(id) == Presenter.BANNER) return true;
+            if (mayAlert && bannerOption("enabled")
+                    && NotificationManagerCompat.from(ApplicationLoader.applicationContext).areNotificationsEnabled()) {
+                presenters.put(id, Presenter.SYSTEM);
+            }
+            return false;
+        }
+    }
+
     private static final Runnable flush = LitegramBanners::showPending;
     private static MessageObject pending;
     private static SoundPool sound;
@@ -69,7 +103,7 @@ public final class LitegramBanners {
             if (!bannerOption("muted") && !mentioned && controller.isDialogMuted(dialogId, message.getTopicId())) continue;
             if (isOpen(visible, message)) continue;
 
-            String key = account + ":" + dialogId + ":" + message.getId();
+            String key = key(message);
             if (seen.get(key) != null) continue;
             seen.put(key, Boolean.TRUE);
             if (pending == null) AndroidUtilities.runOnUIThread(flush, 250);
@@ -120,7 +154,12 @@ public final class LitegramBanners {
                 && !message.isSecretMedia() && !message.isSensitive() && !TextUtils.isEmpty(message.messageText)) {
             body = message.messageText.subSequence(0, Math.min(256, message.messageText.length()));
         }
-        show(visible, title, body, chat != null ? chat : user, account, message);
+        synchronized (presenters) {
+            String id = key(message);
+            if (presenters.get(id) != null) return;
+            if (!show(visible, title, body, chat != null ? chat : user, account, message)) return;
+            presenters.put(id, Presenter.BANNER);
+        }
         if (bannerOption("sound") && !message.messageOwner.silent) playSound();
     }
 
@@ -148,9 +187,9 @@ public final class LitegramBanners {
         activity.presentFragment(chat);
     }
 
-    private static void show(BaseFragment fragment, String title, CharSequence content, TLObject peer,
+    private static boolean show(BaseFragment fragment, String title, CharSequence content, TLObject peer,
                              int account, MessageObject message) {
-        BannerPlacement.show(fragment, title, content, peer, account, () -> open(message), () -> {
+        return BannerPlacement.show(fragment, title, content, peer, account, () -> open(message), () -> {
             if (eligibleFragment() == null) return;
             MessagesController.getInstance(account).markDialogAsRead(message.getDialogId(), message.getId(),
                     message.getId(), message.messageOwner.date, false, message.getTopicId(), 0, true, 0);

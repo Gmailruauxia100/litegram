@@ -63,16 +63,17 @@ final class BannerPlacement extends FrameLayout {
         return MessagesController.getGlobalMainSettings();
     }
 
-    static void show(BaseFragment fragment, String title, CharSequence body, TLObject peer,
+    static boolean show(BaseFragment fragment, String title, CharSequence body, TLObject peer,
                      int account, Runnable open, Runnable read) {
         FrameLayout host = fragment.getLayoutContainer();
-        if (host == null || fragment instanceof Editor) return;
+        if (host == null || !host.isShown() || fragment instanceof Editor) return false;
         if (active != null) active.dismiss();
         BannerPlacement panel = new BannerPlacement(fragment, false);
         panel.populate(title, body, peer, account, open, read);
         active = panel;
         host.addView(panel, new FrameLayout.LayoutParams(-1, -1));
         panel.postDelayed(panel.expire, 4500);
+        return true;
     }
 
     private BannerPlacement(BaseFragment fragment, boolean editing) {
