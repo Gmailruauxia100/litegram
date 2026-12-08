@@ -1,6 +1,7 @@
 package com.exteragram.messenger.badges;
 
 import android.content.Context;
+import com.exteragram.messenger.components.supporter.SupporterArrowView;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
@@ -25,31 +26,42 @@ final class SupporterMenu {
     static void show(BaseFragment fragment, TLRPC.User user, int account, Theme.ResourcesProvider theme) {
         Context context = fragment.getParentActivity();
         boolean own = UserConfig.getInstance(account).getClientUserId() == user.id;
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
         ScrollView scroll = new ScrollView(context);
+        content.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1));
+
         LinearLayout body = new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(AndroidUtilities.dp(20), 0, AndroidUtilities.dp(20), AndroidUtilities.dp(16));
         scroll.addView(body);
-        ImageView art = new ImageView(context);
-        art.setImageResource(R.mipmap.ic_launcher_exteraless);
-        art.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        body.addView(art, -1, AndroidUtilities.dp(112));
+        int number = ProfileBadgeIndex.number(user.id);
+        SupporterArrowView art = new SupporterArrowView(context, theme);
+        if (number >= 0) art.setNumber("#" + number);
+        body.addView(art, -1, AndroidUtilities.dp(190));
         TextView title = line(body, own ? text(R.string.LgSupporterFeatures) : UserObject.getUserName(user), 22, theme);
         title.setGravity(Gravity.CENTER);
-        int number = ProfileBadgeIndex.number(user.id);
         TextView numberView = line(body, text(R.string.ExteraSupporterBadge) + (number >= 0 ? "  #" + number : ""), 16, theme);
         numberView.setGravity(Gravity.CENTER);
-        BottomSheet sheet = new BottomSheet.Builder(context, false, theme).setCustomView(scroll).create();
+        BottomSheet sheet = new BottomSheet.Builder(context, false, theme).setCustomView(content).create();
         feature(body, R.drawable.msg_fave, R.string.LgNumberTitle, R.string.LgBadgePerk, theme);
         View music = feature(body, R.drawable.msg_voice_headphones, R.string.LgMusicTitle, R.string.LgMusicPerk, theme);
         feature(body, R.drawable.msg_calendar2, R.string.LgDateTitle, R.string.LgDatePerk, theme);
+        TextView credit = line(body, text(R.string.LgSupporterCredit), 13, theme);
+        credit.setTextColor(Theme.getColor(Theme.key_dialogTextLink, theme));
+        credit.setOnClickListener(v -> Browser.openUrl(context, "https://github.com/exteraSquad/exteraGram"));
         if (own) {
             music.setOnClickListener(v -> {
                 sheet.dismiss();
                 setupMusic(fragment);
             });
-            action(body, R.string.LgEarlyBuilds, "https://t.me/+TykLhANaxutiNmMy", sheet, theme);
-            action(body, R.string.LgBadgeTransfer, "https://t.me/exteraAuthBot?start=transfer", sheet, theme);
+            LinearLayout actions = new LinearLayout(context);
+            actions.setOrientation(LinearLayout.VERTICAL);
+            int inset = AndroidUtilities.dp(16);
+            actions.setPadding(inset, 0, inset, inset);
+            content.addView(actions, -1, -2);
+            action(actions, R.string.LgEarlyBuilds, "https://t.me/+TykLhANaxutiNmMy", sheet, theme);
+            action(actions, R.string.LgBadgeTransfer, "https://t.me/exteraAuthBot?start=transfer", sheet, theme);
         }
         fragment.showDialog(sheet);
     }

@@ -44,6 +44,7 @@ public class GLIconRenderer implements GLSurfaceView.Renderer {
     Context context;
 
     Bitmap backgroundBitmap;
+    private Bitmap engravingMask;
 
     public float gradientStartX;
     public float gradientStartY;
@@ -54,9 +55,12 @@ public class GLIconRenderer implements GLSurfaceView.Renderer {
     boolean night;
     int color1;
     int color2;
+    private boolean customColors;
 
     public int colorKey1 = Theme.key_premiumStarGradient1;
     public int colorKey2 = Theme.key_premiumStarGradient2;
+
+    public Theme.ResourcesProvider resourcesProvider;
 
     public int goldenColorKey1 = Theme.key_starsGradient1;
     public int goldenColorKey2 = Theme.key_starsGradient2;
@@ -105,7 +109,12 @@ public class GLIconRenderer implements GLSurfaceView.Renderer {
             throw new RuntimeException(glOperation + ": glError " + error + GLES20.glGetShaderInfoLog(program));
         }
     }
-
+    public void destroy() {
+        if (model != null) {
+            model.destroy();
+            model = null;
+        }
+    }
     public void onSurfaceCreated(GL10 glUnused, EGLConfig config) {
         GLES20.glClearColor(0f, 0f, 0f, 0f);
         if (model != null) {
@@ -114,6 +123,9 @@ public class GLIconRenderer implements GLSurfaceView.Renderer {
         model = new Icon3D(context, type);
         if (backgroundBitmap != null) {
             model.setBackground(backgroundBitmap);
+        }
+        if (engravingMask != null && model.engraving != null) {
+            model.engraving.set(engravingMask);
         }
         if (isDarkBackground) {
             model.spec1 = 1f;
@@ -178,10 +190,26 @@ public class GLIconRenderer implements GLSurfaceView.Renderer {
         backgroundBitmap = gradientTextureBitmap;
     }
 
+    public void setEngraving(Bitmap mask) {
+        engravingMask = mask;
+        if (model != null && model.engraving != null) {
+            model.engraving.set(mask);
+        }
+    }
+
+    public void setColors(int color1, int color2) {
+        customColors = true;
+        this.color1 = color1;
+        this.color2 = color2;
+        updateColors();
+    }
+
     public void updateColors() {
-        night = forceNight || ColorUtils.calculateLuminance(Theme.getColor(Theme.key_dialogBackground)) < 0.5f;
-        color1 = ColorUtils.blendARGB(Theme.getColor(colorKey1), Theme.getColor(goldenColorKey1), golden);
-        color2 = ColorUtils.blendARGB(Theme.getColor(colorKey2), Theme.getColor(goldenColorKey2), golden);
-        isDarkBackground = style == DIALOG_STYLE && ColorUtils.calculateLuminance(Theme.getColor(Theme.key_dialogBackground)) < 0.5f;
+        night = forceNight || ColorUtils.calculateLuminance(Theme.getColor(Theme.key_dialogBackground, resourcesProvider)) < 0.5f;
+        if (!customColors) {
+            color1 = ColorUtils.blendARGB(Theme.getColor(colorKey1, resourcesProvider), Theme.getColor(goldenColorKey1, resourcesProvider), golden);
+            color2 = ColorUtils.blendARGB(Theme.getColor(colorKey2, resourcesProvider), Theme.getColor(goldenColorKey2, resourcesProvider), golden);
+        }
+        isDarkBackground = style == DIALOG_STYLE && ColorUtils.calculateLuminance(Theme.getColor(Theme.key_dialogBackground, resourcesProvider)) < 0.5f;
     }
 }

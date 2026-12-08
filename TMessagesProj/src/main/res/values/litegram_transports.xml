@@ -59,4 +59,5 @@
     <string name="LgBannerAction">Banner button action</string>
     <string name="LgBannerButtonLabel">Open button label</string>
     <string name="LgResetBannerLabel">Reset</string>
+    <string name="LgSupporterCredit">Based on exteraGram</string>
 </resources>

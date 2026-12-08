@@ -59,4 +59,5 @@
     <string name="LgBannerAction">Действие кнопки на баннере</string>
     <string name="LgBannerButtonLabel">Текст кнопки «Открыть»</string>
     <string name="LgResetBannerLabel">Сбросить</string>
+    <string name="LgSupporterCredit">На основе exteraGram</string>
 </resources>
