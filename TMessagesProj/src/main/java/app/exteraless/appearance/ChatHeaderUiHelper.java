@@ -56,23 +56,18 @@ public final class ChatHeaderUiHelper {
                 forum ? AppearanceConfig.CORNER_TYPE_FORUM : AppearanceConfig.CORNER_TYPE_DEFAULT, hasStories);
     }
 
-    /** Dp(m3 ? 78 : 48). */
     public static int getChatTopFadeHeight() {
-        return AndroidUtilities.dp(isMaterial3ChatHeaderStyle() ? 78.0f : 48.0f);
+        return isMaterial3ChatHeaderStyle() ? 0 : AndroidUtilities.dp(48);
     }
 
-    /** M3 ? height + dp(42) : height. */
     public static int getChatTopFadeZone(int height) {
-        return isMaterial3ChatHeaderStyle() ? height + AndroidUtilities.dp(42.0f) : height;
+        return isMaterial3ChatHeaderStyle() ? 0 : height;
     }
 
     public static int getScaledChatTopFadeZone(ActionBar actionBar, int height) {
-        final int measuredHeight = actionBar.getMeasuredHeight();
-        final int zone = getChatTopFadeZone(measuredHeight);
-        if (measuredHeight == 0 || zone >= height) {
-            return height;
-        }
-        return zone + Math.round((height - zone) * 0.5f);
+        if (isMaterial3ChatHeaderStyle()) return 0;
+        int measured = actionBar.getMeasuredHeight();
+        return measured == 0 || measured >= height ? height : measured + Math.round((height - measured) * .5f);
     }
 
     public static int getChatFadeColorKey() {
@@ -80,14 +75,13 @@ public final class ChatHeaderUiHelper {
     }
 
     public static void setupChatTopFade(ChatActivityFadeView fadeView, ActionBar actionBar, int fadeColor, int actionBarHeight) {
-        fadeView.setFadeTopAlpha(actionBar.getVisibility() == ActionBar.VISIBLE ? 255 : 0);
-        final int zone = getChatTopFadeZone(actionBarHeight);
         if (isMaterial3ChatHeaderStyle()) {
-            fadeView.setFadeZoneTop(getScaledChatTopFadeZone(actionBar, zone));
-            fadeView.setTopFadeColor(fadeColor);
-        } else {
-            fadeView.setFadeZoneTop(zone);
+            fadeView.setFadeTopAlpha(0);
+            fadeView.setFadeZoneTop(0);
+            return;
         }
+        fadeView.setFadeTopAlpha(actionBar.getVisibility() == ActionBar.VISIBLE ? 255 : 0);
+        fadeView.setFadeZoneTop(actionBarHeight);
         fadeView.setFadeHeightTop(getChatTopFadeHeight());
     }
 

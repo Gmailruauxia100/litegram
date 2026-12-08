@@ -413,7 +413,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
         actionBarFadeView = new View(context);
-        actionBarFadeView.setBackground(getBaseSimpleGlass().createActionBarFadeDrawable(actionBarFadeView));
+        ThemeBind.backgroundColor(actionBarFadeView, Theme.key_windowBackgroundGray, getResourceProvider());
         contentView.addView(actionBarFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
         contentView.addView(simpleActionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP));
 
@@ -1415,6 +1415,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         private final Background iconBackground;
         private final FrameLayout iconLayout;
         private final ImageView iconView;
+        private BackupImageView brandAvatar;
         private final LinearLayout textLayout;
         private final TextView titleView;
         private final TextView subtitleView;
@@ -1498,19 +1499,24 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             titleView.setTranslationX(icon == 0 ? dp(2) : 0);
             subtitleView.setTranslationX(icon == 0 ? dp(2) : 0);
 
-            iconView.setImageResource(icon);
-            applyIconColors(iconView, iconBackground, iconColorTop, iconColorBottom, resourcesProvider);
-            boolean avatar = icon == R.drawable.exteraless_original_avatar || icon == R.drawable.exteraless_icon;
-            if (avatar) iconView.clearColorFilter();
-            iconLayout.setBackground(avatar ? null : iconBackground);
-            if (icon == R.drawable.exteraless_original_avatar) {
-                iconView.setImageResource(R.drawable.exteraless_icon_tile);
+            boolean branded = icon == R.drawable.exteraless_original_avatar || icon == R.drawable.exteraless_icon;
+            iconView.setVisibility(branded ? GONE : VISIBLE);
+            iconLayout.setBackground(branded ? null : iconBackground);
+            if (branded) {
+                if (brandAvatar == null) {
+                    brandAvatar = new BackupImageView(getContext());
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) brandAvatar.setForceDarkAllowed(false);
+                    iconLayout.addView(brandAvatar, LayoutHelper.createFrame(-1, -1, Gravity.CENTER));
+                }
+                brandAvatar.setVisibility(VISIBLE);
+                brandAvatar.setRoundRadius(dp(18));
+                brandAvatar.setImageResource(icon);
+                iconBackground.setCircle(app.exteraless.appearance.M3ListItems.enabled());
+            } else {
+                if (brandAvatar != null) brandAvatar.setVisibility(GONE);
+                iconView.setImageResource(icon);
+                applyIconColors(iconView, iconBackground, iconColorTop, iconColorBottom, resourcesProvider);
             }
-            int avatarColor = icon == R.drawable.exteraless_original_avatar ? 0xff993c38 : 0xff181124;
-            iconView.setLayoutParams(LayoutHelper.createFrame(avatar ? -1 : 24, avatar ? -1 : 24, Gravity.CENTER));
-            iconView.setScaleType(avatar ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
-            iconView.setBackground(avatar ? Theme.createRoundRectDrawable(dp(18), avatarColor) : null);
-            iconView.setClipToOutline(avatar);
             final int iconSize = dp(iconBackground.isCircle() && !mini ? 36 : 28);
             final ViewGroup.LayoutParams iconParams = iconLayout.getLayoutParams();
             if (iconParams != null && iconParams.width != iconSize) {

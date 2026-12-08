@@ -14,6 +14,7 @@ import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.LayoutHelper;
 import android.widget.FrameLayout;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
 import app.exteraless.chats.ChatsConfig;
 
 import org.telegram.messenger.MessagesController;
@@ -131,9 +132,12 @@ public class LitegramSettingsActivity extends BaseFragment {
         });
         list = new UniversalRecyclerView(this, this::fill, this::click, null);
         list.setSections();
-        if (page != Page.HOME) actionBar.setAdaptiveBackground(list);
+        if (page != Page.HOME) {
+            actionBar.setCastShadows(false);
+            ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundGray, getResourceProvider());
+        }
         FrameLayout root = new FrameLayout(context);
-        root.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        ThemeBind.backgroundColor(root, Theme.key_windowBackgroundGray, getResourceProvider());
         root.addView(list, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         if (page == Page.HOME) {
             root.addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
@@ -160,25 +164,33 @@ public class LitegramSettingsActivity extends BaseFragment {
 
     private void fill(ArrayList<UItem> items, UniversalAdapter adapter) {
         if (page == Page.NOTIFICATIONS) {
+            adapter.whiteSectionStart();
             toggle(items, 1);
+            adapter.whiteSectionEnd();
             items.add(UItem.asHeader(getString(R.string.LgBannerSources)));
+            adapter.whiteSectionStart();
             for (int i = 2; i <= 9; i++) toggle(items, i);
+            adapter.whiteSectionEnd();
             items.add(UItem.asHeader(getString(R.string.LgBannerDisplay)));
+            adapter.whiteSectionStart();
             for (int i : new int[]{10, 12, 13}) toggle(items, i);
             items.add(UItem.asButton(BANNER_ACTION, getString(R.string.LgBannerAction), getString(bannerAction().label)));
             if (bannerAction() == BannerAction.OPEN) {
                 items.add(UItem.asButton(BANNER_LABEL, getString(R.string.LgBannerButtonLabel), openLabel()));
             }
             items.add(UItem.asButton(PREVIEW, getString(R.string.LgBannerPlacement)));
+            adapter.whiteSectionEnd();
             return;
         }
         if (page == Page.QUANTA) {
+            adapter.whiteSectionStart();
             toggle(items, 0);
             items.add(UItem.asCheck(HIDE_BOT_OPEN, getString(R.string.LgHideBotOpen)).setChecked(xyz.nextalone.nagram.NaConfig.INSTANCE.getDisableBotOpenButton().Bool()));
             items.add(UItem.asCheck(HIDE_BIRTHDAYS, getString(R.string.LgHideBirthdays)).setChecked(hideBirthdayAlerts()));
             items.add(UItem.asCheck(TYPING_STICKER, getString(R.string.LgTypingSticker))
                     .setChecked(tw.nekomimi.nekogram.NekoConfig.disableChoosingSticker.Bool()));
             items.add(UItem.asCheck(CONFIRM_JOIN, getString(R.string.LgConfirmJoin)).setChecked(confirmJoining()));
+            adapter.whiteSectionEnd();
             return;
         }
         if (header != null) items.add(UItem.asCustomShadow(header, LayoutHelper.WRAP_CONTENT));
