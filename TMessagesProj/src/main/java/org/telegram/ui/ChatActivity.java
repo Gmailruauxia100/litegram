@@ -9414,7 +9414,7 @@ public class ChatActivity extends BaseFragment implements
                                     .setTitle(getString(label))
                                     .setMessage(joining.title)
                                     .setNegativeButton(getString(R.string.Cancel), null)
-                                    .setPositiveButton(getString(label), (d, w) -> {
+                                    .setPositiveButton(getString(label), (confirmationDialog, buttonIndex) -> {
                                         if (!isFinished && currentChat != null && currentChat.id == joining.id
                                                 && ChatObject.isNotInChat(currentChat)) joinFromChat(context, joining);
                                     }).create());

@@ -12243,17 +12243,17 @@ public class ChatActivityEnterView extends FrameLayout implements
     private boolean sendMessageInternal(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars,
                                         boolean allowConfirm, SendMessageInternalParams internalParams, boolean forwardConfirmed) {
         if (app.exteraless.privacy.BotAccountRouter.guardComposer(parentFragment, currentAccount, dialog_id)) return true;
-        ChatActivity chat = parentFragment;
-        if (allowConfirm && !forwardConfirmed && chat != null && chat.getParentActivity() != null
+        ChatActivity destinationChat = parentFragment;
+        if (allowConfirm && !forwardConfirmed && destinationChat != null && destinationChat.getParentActivity() != null
                 && app.exteraless.settings.LitegramSettingsActivity.confirmForwards()) {
-            ArrayList<MessageObject> selected = chat.getSelectedForwardDraftMessages();
+            ArrayList<MessageObject> selected = destinationChat.getSelectedForwardDraftMessages();
             if (!selected.isEmpty()) {
-                chat.showDialog(new AlertDialog.Builder(chat.getParentActivity(), resourcesProvider)
+                destinationChat.showDialog(new AlertDialog.Builder(destinationChat.getParentActivity(), resourcesProvider)
                         .setTitle(LocaleController.getString(R.string.Forward))
                         .setMessage(LocaleController.formatString(R.string.LgConfirmForwardDraft, selected.size()))
                         .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
                         .setPositiveButton(LocaleController.getString(R.string.Send), (dialog, which) -> {
-                            if (parentFragment == chat && !chat.isFinished && selected.equals(chat.getSelectedForwardDraftMessages())) {
+                            if (parentFragment == destinationChat && !destinationChat.isFinished && selected.equals(destinationChat.getSelectedForwardDraftMessages())) {
                                 sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, payStars, allowConfirm, internalParams, true);
                             }
                         }).create());
