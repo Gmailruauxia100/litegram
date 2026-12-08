@@ -23046,6 +23046,9 @@ public class MessagesController extends BaseController implements NotificationCe
             }
         }
         getNotificationCenter().postNotificationName(NotificationCenter.didReceiveNewMessages, dialogId, messages, scheduled, mode);
+        if (!scheduled && mode == ChatActivity.MODE_DEFAULT && hasNotOutMessage) {
+            app.exteraless.settings.LitegramBanners.onMessages(currentAccount, dialogId, messages);
+        }
 
         if (lastMessage == null || scheduled) {
             return false;

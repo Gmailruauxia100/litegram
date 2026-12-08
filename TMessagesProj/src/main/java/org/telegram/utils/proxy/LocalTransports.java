@@ -84,6 +84,15 @@ public final class LocalTransports {
         return new SharedConfig.ProxyInfo(HOST, port, ws ? "" : "litegram", ws ? "" : key, ws ? "dd" + key : "");
     }
 
+    public static void activate(String kind, String config) throws Exception {
+        SharedConfig.ProxyInfo info = app.exteraless.proxy.ProxyController.getInstance()
+                .saveProxy(profile(kind, config), null, kind);
+        SharedPreferences.Editor editor = org.telegram.messenger.MessagesController.getGlobalMainSettings().edit();
+        info.settings.toSharedPreferences(editor);
+        editor.putBoolean("proxy_enabled", true).apply();
+        SharedConfig.setCurrentProxy(info);
+    }
+
     public static String kind(ProxySettings settings) {
         if (settings == null || !HOST.equals(settings.getAddress())) return "";
         SharedPreferences p = prefs();

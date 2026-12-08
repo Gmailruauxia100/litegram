@@ -690,13 +690,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
 
     private void activateLocal(String kind, String config) {
         try {
-            SharedConfig.ProxyInfo info = app.exteraless.proxy.ProxyController.getInstance()
-                    .saveProxy(LocalTransports.profile(kind, config), null, kind);
-            SharedPreferences.Editor editor = MessagesController.getGlobalMainSettings().edit();
-            info.settings.toSharedPreferences(editor);
-            editor.putBoolean("proxy_enabled", true).apply();
+            LocalTransports.activate(kind, config);
             useProxySettings = true;
-            SharedConfig.setCurrentProxy(info);
             updateRows(true);
         } catch (Exception e) {
             android.widget.Toast.makeText(getParentActivity(), getString(R.string.LiteLocalTransportFailed),

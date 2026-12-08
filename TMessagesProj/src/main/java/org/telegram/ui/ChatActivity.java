@@ -38130,7 +38130,7 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
         }
-        if (fragment.isQuote || fmessages.isEmpty()) {
+        if (fragment.isQuote || fmessages.isEmpty() || !app.exteraless.settings.LitegramSettingsActivity.confirmForwards()) {
             return forwardSelection(fragment, dids, message, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment, fmessages);
         }
         ArrayList<MessagesStorage.TopicKey> recipients = new ArrayList<>(dids);
@@ -43794,6 +43794,10 @@ public class ChatActivity extends BaseFragment implements
             }
 
             ArrayList<MessageObject> selected = new ArrayList<>(arrayList);
+            if (!app.exteraless.settings.LitegramSettingsActivity.confirmForwards()) {
+                sendQuickForward(selected, did);
+                return;
+            }
             AlertDialog.Builder confirm = new AlertDialog.Builder(getParentActivity(), getResourceProvider());
             confirm.setTitle(getString(R.string.Forward));
             confirm.setMessage(LocaleController.formatString(R.string.LitegramForwardConfirm, selected.size(), 1));

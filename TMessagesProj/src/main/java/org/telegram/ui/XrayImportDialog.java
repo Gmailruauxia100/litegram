@@ -23,7 +23,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.function.Consumer;
 
-final class XrayImportDialog {
+public final class XrayImportDialog {
     private final BaseFragment fragment;
     private final Consumer<String> activate;
     private final SharedPreferences sources;
@@ -34,6 +34,17 @@ final class XrayImportDialog {
         sources = fragment.getParentActivity().getSharedPreferences("litegram_xray_subscriptions", Context.MODE_PRIVATE);
     }
 
+    public static void showFor(BaseFragment fragment) {
+        new XrayImportDialog(fragment, config -> {
+            try {
+                LocalTransports.activate(LocalTransports.XRAY, config);
+                Toast.makeText(fragment.getParentActivity(), text(R.string.LgXraySelected), Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                Toast.makeText(fragment.getParentActivity(), text(R.string.LiteLocalTransportFailed), Toast.LENGTH_LONG).show();
+            }
+        }).show();
+    }
+
     void show() {
         ArrayList<String> urls = new ArrayList<>(sources.getAll().keySet());
         Collections.sort(urls);
@@ -41,13 +52,20 @@ final class XrayImportDialog {
         labels.add(text(R.string.LgImportXray));
         boolean current = !LocalTransports.outbound().isEmpty();
         if (current) labels.add(text(R.string.LgCurrentXray));
+        org.telegram.messenger.SharedConfig.loadProxyList();
+        org.telegram.messenger.SharedConfig.ProxyInfo active = org.telegram.messenger.SharedConfig.currentProxy;
+        boolean xrayEnabled = org.telegram.messenger.SharedConfig.isProxyEnabled() && active != null
+                && LocalTransports.XRAY.equals(LocalTransports.kind(active.settings));
+        if (xrayEnabled) labels.add(text(R.string.LgXrayDisconnect));
+        int subscriptionOffset = labels.size();
         for (int i = 0; i < urls.size(); i++) {
             labels.add(text(R.string.LgSubscription) + " " + (i + 1) + " · " + Uri.parse(urls.get(i)).getHost());
         }
         menu("Xray", labels.toArray(new String[0]), index -> {
             if (index == 0) edit("");
             else if (current && index == 1) edit(LocalTransports.outbound());
-            else subscription(urls.get(index - (current ? 2 : 1)));
+            else if (xrayEnabled && index == subscriptionOffset - 1) org.telegram.messenger.SharedConfig.setProxyEnable(false);
+            else subscription(urls.get(index - subscriptionOffset));
         });
     }
 
