@@ -3390,6 +3390,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final boolean materialYouDialogList = usesMaterialYouDialogList();
         fragmentSearchField.setPadding(dp(4), dp(4), dp(4), dp(4));
         if (materialYouDialogList) {
+            actionBar.setBackgroundColor(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundWhite), 255));
             fragmentSearchField.setMaterialYouStyle();
         }
         fragmentSearchField.setPivotX(0);
@@ -4935,6 +4936,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         topBubblesFadeView = new DialogsActivityTopBubblesFadeView(context);
         topBubblesFadeView.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        topBubblesFadeView.setVisibility(View.GONE);
         contentView.addView(topBubblesFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 100, Gravity.TOP));
 
         searchViewPagerIndex = contentView.getChildCount();
@@ -13454,26 +13456,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 glassEngine.invalidate();
             }
 
-            final GradientProtectionDrawable gradientDrawable = new GradientProtectionDrawable(WindowInsetsCompat.Side.TOP);
             final GradientProtectionDrawable gradientDrawable2 = new GradientProtectionDrawable(WindowInsetsCompat.Side.BOTTOM);
 
             @Override
             protected void dispatchDraw(@NonNull Canvas canvas) {
                 super.dispatchDraw(canvas);
-                if (searchTabsView != null || communityId != 0) {
-                    final int h = dp(36 + 7 + 7 + 4);
-                    final int t = actionBar.getMeasuredHeight()
-                        + dp(ADDITIONAL_LIST_HEIGHT_DP)
-                        - dp(2)
-                        - (communityId != 0 ? h : 0)
-                        + (topPanelLayout != null ? (int) topPanelLayout.getAnimatedHeightWithPadding(dp(7)) : 0);
-
-                    gradientDrawable.setColor(Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhite), 0.7f));
-                    gradientDrawable.setInsets(0, t, 0, 0);
-                    gradientDrawable.setBounds(0, 0, getMeasuredWidth(), t + h);
-                    gradientDrawable.draw(canvas);
-                }
-
                 if (navigationBarHeight > dp(32)) {
                     gradientDrawable2.setColor(Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhite), 0.9f));
                     gradientDrawable2.setBounds(0, getMeasuredHeight() - navigationBarHeight, getMeasuredWidth(), getMeasuredHeight());
@@ -15155,6 +15142,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public void onThemeColorsChanged() {
         try {
             super.onThemeColorsChanged();
+            if (actionBar != null && usesMaterialYouDialogList()) {
+                actionBar.setBackgroundColor(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundWhite), 255));
+            }
             actionBarDefaultPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
             cellDelegateThemeColors();
             updateExtraThemeColors();

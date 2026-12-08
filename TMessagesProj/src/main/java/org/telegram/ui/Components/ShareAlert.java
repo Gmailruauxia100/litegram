@@ -2460,6 +2460,24 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
     }
 
     protected void sendInternal(boolean withSound) {
+        if (sendingMessageObjects != null && !sendingMessageObjects.isEmpty() && selectedDialogs.size() > 0) {
+            AlertDialog.Builder confirm = new AlertDialog.Builder(getContext(), resourcesProvider);
+            confirm.setTitle(getString(R.string.Forward));
+            confirm.setMessage(LocaleController.formatString(R.string.LitegramForwardConfirm,
+                    sendingMessageObjects.size(), selectedDialogs.size()));
+            confirm.setNegativeButton(getString(R.string.Cancel), null);
+            confirm.setPositiveButton(getString(R.string.Forward), (dialog, which) -> {
+                if (isShowing()) {
+                    sendConfirmed(withSound);
+                }
+            });
+            confirm.show();
+        } else {
+            sendConfirmed(withSound);
+        }
+    }
+
+    private void sendConfirmed(boolean withSound) {
         for (int a = 0; a < selectedDialogs.size(); a++) {
             long key = selectedDialogs.keyAt(a);
             if (AlertsCreator.checkSlowMode(getContext(), currentAccount, key, frameLayout2.getTag() != null && commentTextView.length() > 0)) {

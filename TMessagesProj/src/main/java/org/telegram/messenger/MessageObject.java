@@ -744,9 +744,10 @@ public class MessageObject {
      */
     private int oeChatKind; // 0 — не считали, 1 — личка, 2 — канал, 3 — группа
 
-    private boolean oeReactionsHiddenForDialog() {
+    public boolean oeReactionsHiddenForDialog() {
         try {
             app.exteraless.chats.ChatsConfig.ensureLoaded();
+            if (NaConfig.INSTANCE.getHideReactions().Bool()) return true;
             final boolean inChannels = app.exteraless.chats.ChatsConfig.hideReactionsInChannels.Bool();
             final boolean inGroups = app.exteraless.chats.ChatsConfig.hideReactionsInGroups.Bool();
             final boolean inPrivate = app.exteraless.chats.ChatsConfig.hideReactionsInPrivate.Bool();
@@ -759,6 +760,7 @@ public class MessageObject {
                     oeChatKind = 1;
                 } else {
                     TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+                    if (chat == null) return inChannels && inGroups;
                     oeChatKind = ChatObject.isChannelAndNotMegaGroup(chat) ? 2 : 3;
                 }
             }
@@ -774,7 +776,7 @@ public class MessageObject {
     }
 
     public boolean shouldDrawReactionsInLayout() {
-        return true;
+        return !oeReactionsHiddenForDialog();
     }
 
     public boolean isSenderChannel() {
@@ -10824,7 +10826,7 @@ public class MessageObject {
     }
 
     public boolean canSetReaction() {
-        if (isEphemeral()) {
+        if (oeReactionsHiddenForDialog() || isEphemeral()) {
             return false;
         }
         if (messageOwner instanceof TLRPC.TL_messageService)
@@ -13088,6 +13090,7 @@ public class MessageObject {
     }
 
     public boolean selectReaction(ReactionsLayoutInBubble.VisibleReaction visibleReaction, boolean big, boolean fromDoubleTap) {
+        if (oeReactionsHiddenForDialog()) return false;
         if (messageOwner.reactions == null) {
             messageOwner.reactions = new TLRPC.TL_messageReactions();
             messageOwner.reactions.reactions_as_tags = MessageObject.getDialogId(messageOwner) == UserConfig.getInstance(currentAccount).getClientUserId();

@@ -685,29 +685,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     }
 
     private void showXrayEditor() {
-        android.widget.EditText field = new android.widget.EditText(getParentActivity());
-        field.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-        field.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
-        field.setHint(getString(R.string.LiteXrayPrompt));
-        field.setText(LocalTransports.outbound());
-        field.setMaxLines(8);
-        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        AlertDialog dialog = new AlertDialog.Builder(getParentActivity()).setTitle(LocalTransports.XRAY)
-                .setView(field).setPositiveButton(getString(R.string.Done), null)
-                .setNegativeButton(getString(R.string.Cancel), null).create();
-        showDialog(dialog);
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String text = field.getText().toString().trim();
-            try {
-                LocalTransports.parseOutbound(text);
-            } catch (Exception e) {
-                field.setError(getString(R.string.LiteXrayInvalid));
-                return;
-            }
-            dialog.dismiss();
-            activateLocal(LocalTransports.XRAY, text);
-        });
+        new XrayImportDialog(this, config -> activateLocal(LocalTransports.XRAY, config)).show();
     }
 
     private void activateLocal(String kind, String config) {

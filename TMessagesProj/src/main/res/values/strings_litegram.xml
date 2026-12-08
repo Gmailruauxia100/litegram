@@ -29,4 +29,5 @@
     <string name="LitegramTrafficUsageGroup">Data usage</string>
     <string name="LitegramTrafficDiagnostics">Diagnostics</string>
     <string name="LitegramTrafficLog">Event log</string>
+    <string name="LitegramForwardConfirm">Forward messages (%1$d) to the selected chats (%2$d)?</string>
 </resources>

@@ -23,7 +23,7 @@ class PluginMetadataError(Exception):
 _METADATA_KEYS = (
     "__id__", "__name__", "__description__", "__author__", "__version__",
     "__icon__", "__app_version__", "__sdk_version__", "__min_version__",
-    "__beta__", "__requirements__", "__permissions__",
+    "__beta__", "__requirements__", "__permissions__", "__category__",
 )
 
 # Permission keys a plugin may declare in ``__permissions__``.
@@ -58,7 +58,7 @@ def _file_key(path: str):
     return (st.st_size, st.st_mtime_ns)
 
 
-_DISK_CACHE_VERSION = 1
+_DISK_CACHE_VERSION = 2
 
 
 def _disk_cache_path(path: str) -> str:
@@ -288,6 +288,12 @@ def _read_metadata_uncached(path: str) -> Dict[str, Any]:
             or not all(isinstance(item, str) for item in requirements):
         raise PluginMetadataError("__requirements__ must be a string or a list of PEP 508 strings")
 
+    categories = constants.get("__category__") or []
+    if isinstance(categories, str):
+        categories = categories.split(",")
+    if not isinstance(categories, (list, tuple)):
+        categories = []
+
     declared_permissions = "__permissions__" in constants
     permissions = _validate_permissions(constants.get("__permissions__") or []) \
         if declared_permissions else []
@@ -303,6 +309,7 @@ def _read_metadata_uncached(path: str) -> Dict[str, Any]:
         "sdk_version": constants.get("__sdk_version__"),
         "beta": bool(constants.get("__beta__", False)),
         "requirements": list(requirements),
+        "category": ", ".join(dict.fromkeys(c.strip() for c in categories if isinstance(c, str) and c.strip())),
         # A plugin that declares nothing gets "ui" only — but only once the user has
         # consented at install time; the Java side keeps "declared nothing at all"
         # apart from "declared an empty list" through permissions_declared.

@@ -29,4 +29,5 @@
     <string name="LitegramTrafficUsageGroup">Расход трафика</string>
     <string name="LitegramTrafficDiagnostics">Диагностика</string>
     <string name="LitegramTrafficLog">Журнал событий</string>
+    <string name="LitegramForwardConfirm">Переслать сообщения (%1$d) в выбранные чаты (%2$d)?</string>
 </resources>

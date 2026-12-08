@@ -26,16 +26,26 @@ final class ProfileBadgeIndex {
         }
     }
 
-    static long document(long peer) {
-        int low = 0, high = records.limit() / 16 - 1;
+    private static int offset(long peer) {
+        int low = 0, high = records.limit() / 20 - 1;
         while (low <= high) {
             int mid = (low + high) >>> 1;
-            long id = records.getLong(mid * 16);
-            if (id == peer) return records.getLong(mid * 16 + 8);
+            long id = records.getLong(mid * 20);
+            if (id == peer) return mid * 20;
             if (id < peer) low = mid + 1;
             else high = mid - 1;
         }
-        return 0;
+        return -1;
+    }
+
+    static long document(long peer) {
+        int position = offset(peer);
+        return position < 0 ? 0 : records.getLong(position + 8);
+    }
+
+    static int number(long peer) {
+        int position = offset(peer);
+        return position < 0 ? -1 : records.getInt(position + 16);
     }
 
     static boolean trusted(long id) {

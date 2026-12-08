@@ -704,6 +704,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private boolean drawVerified;
     private boolean drawBotVerified;
     private boolean drawPremium;
+    private long exteraBadgeId;
     private final View emojiStatusView;
     private final View botVerificationView;
     private final AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable emojiStatus;
@@ -1408,6 +1409,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         currentMessagePaint = Theme.dialogs_messagePaint[paintIndex];
         boolean checkMessage = true;
 
+        exteraBadgeId = 0;
         drawNameLock = false;
         drawVerified = false;
         drawBotVerified = false;
@@ -1639,6 +1641,19 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                                 emojiStatus.set(PremiumGradient.getInstance().premiumStarDrawableMini, false);
                                 emojiStatus.setParticles(false, false);
                             }
+                        }
+                    }
+                    if (!forbidVerified && drawScam == 0 && !drawVerified && !drawBotVerified && (chat == null || !chat.verified && DialogObject.getEmojiStatusDocumentId(chat.emoji_status) == 0)
+                            && (user == null || !UserObject.isUserSelf(user) && UserObject.getEmojiStatusDocumentId(user) == null)) {
+                        com.exteragram.messenger.api.dto.BadgeDTO badge =
+                                com.exteragram.messenger.badges.BadgesController.INSTANCE.getBadge(chat != null ? chat : user);
+                        if (badge != null) {
+                            exteraBadgeId = badge.getDocumentId();
+                            drawPremium = true;
+                            nameLayoutEllipsizeByGradient = true;
+                            emojiStatus.center = LocaleController.isRTL;
+                            emojiStatus.set(exteraBadgeId, false);
+                            emojiStatus.setParticles(true, false);
                         }
                     }
                     if (dialogBotVerificationIcon != 0 && drawBotVerified) {
@@ -2459,7 +2474,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
 
         nameAdditionalsForChannelSubscriber = 0;
-        final boolean reserveMuteSlot = (dialogMuted || isHiddenInCommunity || drawUnmute || dialogMutedProgress > 0) && !drawVerified && drawScam == 0;
+        final boolean reserveMuteSlot = (dialogMuted || isHiddenInCommunity || drawUnmute || dialogMutedProgress > 0) && !drawVerified && exteraBadgeId == 0 && drawScam == 0;
         if (drawPremium && emojiStatus.getDrawable() != null) {
             int w = dp(6 + 24 + 6);
             if (reserveMuteSlot) {
@@ -2954,7 +2969,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 if (nameLayoutEllipsizeByGradient) {
                     widthpx = Math.min(nameWidth, widthpx);
                 }
-                if ((dialogMuted || drawUnmute || dialogMutedProgress > 0) && !drawVerified && drawScam == 0) {
+                if ((dialogMuted || drawUnmute || dialogMutedProgress > 0) && !drawVerified && exteraBadgeId == 0 && drawScam == 0) {
                     if (drawPremium) {
                         nameMuteLeft = (int) (nameLeft + (nameWidth - widthpx - left) - dp(24));
                         nameMutedIconLeft = nameMuteLeft - dp(6) - Theme.dialogs_muteDrawable.getIntrinsicWidth();
@@ -3605,6 +3620,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         }
                         dialogBotVerificationIcon = DialogObject.getBotVerificationIcon(chat);
                         invalidate = true;
+                    }
+                    if (exteraBadgeId != 0 || com.exteragram.messenger.badges.BadgesController.INSTANCE.hasBadge(chat != null ? chat : user)) {
+                        continueUpdate = true;
                     }
                     if (dialogBotVerificationIcon != 0) {
                         if (!drawBotVerified) {
@@ -4667,7 +4685,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 }
             }
             boolean drawMuted = drawUnmute || dialogMuted || isHiddenInCommunity;
-            if (dialogsType != 2 && (drawMuted || dialogMutedProgress > 0) && !drawVerified && drawScam == 0) {
+            if (dialogsType != 2 && (drawMuted || dialogMutedProgress > 0) && !drawVerified && exteraBadgeId == 0 && drawScam == 0) {
                 if (drawMuted && dialogMutedProgress != 1f) {
                     dialogMutedProgress += 16 / 150f;
                     if (dialogMutedProgress > 1f) {

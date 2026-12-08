@@ -21,10 +21,10 @@ for profile in profiles:
     developer = status == "DEVELOPER"
     default = 5359407509327085568 if developer else 5391059537102927631
     document = (profile.get("badge") or {}).get("documentId") or default
-    records[peer] = -document if developer else document
+    records[peer] = (-document if developer else document, profile.get("number") if profile.get("number") is not None else -1)
 if not records:
     raise ValueError("Empty profile catalogue")
-target.write_bytes(b"".join(struct.pack(">qq", k, v) for k, v in sorted(records.items())))
+target.write_bytes(b"".join(struct.pack(">qqi", k, *v) for k, v in sorted(records.items())))
 
 # exteraGram remote configuration, channel ID 2227431611.
 if len(sys.argv) > 2:

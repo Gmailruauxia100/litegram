@@ -504,6 +504,7 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
                 existing.name = fresh.name;
                 existing.description = fresh.description;
                 existing.author = fresh.author;
+                existing.category = fresh.category;
                 existing.version = fresh.version;
                 existing.icon = fresh.icon;
                 existing.appVersion = fresh.appVersion;
@@ -569,7 +570,7 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
 
     private Plugin readPluginMetadata(File f) {
         final String path = f.getAbsolutePath();
-        final String cacheKey = path + "|" + f.length() + "|" + f.lastModified();
+        final String cacheKey = path + "|category-v1|" + f.length() + "|" + f.lastModified();
         String json = metadataJsonCache.get(cacheKey);
         if (json == null) {
             json = readPersistedMetadata(path, cacheKey);
@@ -608,6 +609,7 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
             p.name = meta.optString("name");
             p.description = JsonUtils.optStringOrNull(meta, "description");
             p.author = JsonUtils.optStringOrNull(meta, "author");
+            p.category = meta.optString("category", "");
             p.version = meta.optString("version", "1.0");
             p.icon = JsonUtils.optStringOrNull(meta, "icon");
             p.appVersion = JsonUtils.optStringOrNull(meta, "app_version");
@@ -1003,6 +1005,7 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
             p.name = fresh.name;
             p.description = fresh.description;
             p.author = fresh.author;
+            p.category = fresh.category;
             p.version = fresh.version;
             p.icon = fresh.icon;
             p.requirements = fresh.requirements;

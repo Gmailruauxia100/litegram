@@ -4218,8 +4218,7 @@ public class ChatActivity extends BaseFragment implements
 
         actionBar.setAddToContainer(false);
         actionBar.setCastShadows(false);
-        actionBar.setBackground(null);
-        // actionBar.setOccupyStatusBar(false);
+        actionBar.setBackgroundColor(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_actionBarDefault), 255));
         if (inPreviewMode) {
             actionBar.setBackButtonDrawable(null);
         } else {
@@ -12486,7 +12485,7 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         reactionsMentionCount = ReactionFilter.markHiddenUnreadReactionsAsRead(getMessagesController(), currentAccount, dialog_id, getTopicId(), messages, reactionsMentionCount);
-        boolean visible = reactionsMentionCount > 0 && (chatMode == 0 || chatMode == MODE_SUGGESTIONS);
+        boolean visible = !disabledReactions() && reactionsMentionCount > 0 && (chatMode == 0 || chatMode == MODE_SUGGESTIONS);
         sideControlsButtonsLayout.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_REACTIONS, visible, animated);
         sideControlsButtonsLayout.setButtonCount(ChatActivitySideControlsButtonsLayout.BUTTON_REACTIONS, reactionsMentionCount, animated);
     }
@@ -34237,7 +34236,7 @@ public class ChatActivity extends BaseFragment implements
             } else if (message.isForwardedChannelPost()) {
                 TLRPC.ChatFull chatInfo = getMessagesController().getChatFull(-message.getFromChatId());
                 if (chatInfo == null) {
-                    isReactionsAvailable = !message.isAyuDeleted();
+                    isReactionsAvailable = nekoXShowReactionsView && !message.isAyuDeleted();
                 } else {
                     isReactionsAvailable = nekoXShowReactionsView && !isSecretChat()
                         && !isQuickRepliesOrWelcomeMessagesMode()
@@ -36192,7 +36191,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public void selectReaction(View cell, MessageObject primaryMessage, ReactionsContainerLayout reactionsLayout, View fromView, float x, float y, ReactionsLayoutInBubble.VisibleReaction visibleReaction, boolean fromDoubleTap, boolean bigEmoji, boolean addToRecent, boolean withoutAnimation) {
-        if (isInScheduleMode() || primaryMessage == null) {
+        if (isInScheduleMode() || primaryMessage == null || disabledReactions() || primaryMessage.oeReactionsHiddenForDialog()) {
             return;
         }
         if (getMessagesController().isFrozen()) {
@@ -38131,6 +38130,27 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
         }
+        if (fragment.isQuote || fmessages.isEmpty()) {
+            return forwardSelection(fragment, dids, message, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment, fmessages);
+        }
+        ArrayList<MessagesStorage.TopicKey> recipients = new ArrayList<>(dids);
+        AlertDialog.Builder confirm = new AlertDialog.Builder(fragment.getParentActivity(), fragment.getResourceProvider());
+        confirm.setTitle(getString(R.string.Forward));
+        confirm.setMessage(LocaleController.formatString(R.string.LitegramForwardConfirm, fmessages.size(), recipients.size()));
+        confirm.setNegativeButton(getString(R.string.Cancel), null);
+        confirm.setPositiveButton(getString(R.string.Forward), (dialog, which) -> {
+            boolean consumed = forwardSelection(fragment, recipients, message, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment, fmessages);
+            if (consumed && fragment.resetDelegate) {
+                fragment.setDelegate(null);
+            }
+        });
+        fragment.showDialog(confirm.create());
+        return false;
+    }
+
+    private boolean forwardSelection(DialogsActivity fragment, ArrayList<MessagesStorage.TopicKey> dids,
+                                     CharSequence message, boolean notify, int scheduleDate, int scheduleRepeatPeriod,
+                                     TopicsFragment topicsFragment, ArrayList<MessageObject> fmessages) {
         final boolean crossAccount = fragment.getCurrentAccount() != currentAccount;
         for (int j = 0; j < dids.size(); j++) {
             TLRPC.Chat chat = MessagesController.getInstance(fragment.getCurrentAccount()).getChat(-dids.get(j).dialogId);
@@ -39171,6 +39191,7 @@ public class ChatActivity extends BaseFragment implements
      * Перенесено из exteraGram 12.9.0, ChatActivity.disabledReactions().
      */
     public boolean disabledReactions() {
+        if (NaConfig.INSTANCE.getHideReactions().Bool()) return true;
         app.exteraless.chats.ChatsConfig.ensureLoaded();
         if (app.exteraless.chats.ChatsConfig.hideReactionsInChannels.Bool() && isChannel()) {
             return true;
@@ -43755,25 +43776,10 @@ public class ChatActivity extends BaseFragment implements
                 return;
             }
 
-            quickShareSelectorOverlay.close(cell, sendMessageFromQuickShare(cell));
-        }
-
-        private Bulletin sendMessageFromQuickShare(ChatMessageCell cell) {
-            if (quickShareSelectorOverlay == null) {
-                return null;
-            }
-
-            final MessageObject messageObject = quickShareSelectorOverlay.getSelectedMessageObject(cell);
-            final long did = quickShareSelectorOverlay.getSelectedDialogId(cell);
-
-            if (messageObject == null || did == 0) {
-                return null;
-            }
-
-            if (AlertsCreator.checkSlowMode(getContext(), currentAccount, did, false)) {
-                return null;
-            }
-
+            MessageObject messageObject = quickShareSelectorOverlay.getSelectedMessageObject(cell);
+            long did = quickShareSelectorOverlay.getSelectedDialogId(cell);
+            quickShareSelectorOverlay.close(cell, null);
+            if (messageObject == null || did == 0) return;
 
             ArrayList<MessageObject> arrayList = null;
             if (messageObject.getGroupId() != 0) {
@@ -43787,8 +43793,18 @@ public class ChatActivity extends BaseFragment implements
                 arrayList.add(messageObject);
             }
 
-            final boolean isSavedMessages = did == UserConfig.getInstance(UserConfig.selectedAccount).clientUserId;
-            final ArrayList<MessageObject> finalArrayList = arrayList;
+            ArrayList<MessageObject> selected = new ArrayList<>(arrayList);
+            AlertDialog.Builder confirm = new AlertDialog.Builder(getParentActivity(), getResourceProvider());
+            confirm.setTitle(getString(R.string.Forward));
+            confirm.setMessage(LocaleController.formatString(R.string.LitegramForwardConfirm, selected.size(), 1));
+            confirm.setNegativeButton(getString(R.string.Cancel), null);
+            confirm.setPositiveButton(getString(R.string.Forward), (dialog, which) -> sendQuickForward(selected, did));
+            showDialog(confirm.create());
+        }
+
+        private void sendQuickForward(ArrayList<MessageObject> finalArrayList, long did) {
+            if (AlertsCreator.checkSlowMode(getContext(), currentAccount, did, false)) return;
+            final boolean isSavedMessages = did == getUserConfig().getClientUserId();
             Runnable delayedRunnalble = () -> {
                 int result = SendMessagesHelper.getInstance(currentAccount).sendMessage(finalArrayList, did, false, false, !NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0, null, -1, 0, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
                 AlertsCreator.showSendMediaAlert(result, ChatActivity.this, null);
@@ -43806,7 +43822,7 @@ public class ChatActivity extends BaseFragment implements
                     Bulletin.DURATION_PROLONG, null, delayedRunnalble
             );
 
-            return bulletin.allowBlur().show(bulletin.getLayout() instanceof Bulletin.LottieLayoutWithReactions);
+            bulletin.allowBlur().show(bulletin.getLayout() instanceof Bulletin.LottieLayoutWithReactions);
         }
 
         @Override
@@ -52994,6 +53010,7 @@ public class ChatActivity extends BaseFragment implements
         try {
             super.onThemeColorsChanged();
             invalidateGlassSources();
+            if (actionBar != null) actionBar.setBackgroundColor(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_actionBarDefault), 255));
             if (actionBarBackgroundPaint != null) {
                 actionBarBackgroundPaint.setColor(getThemedColor(Theme.key_actionBarDefault));
             }

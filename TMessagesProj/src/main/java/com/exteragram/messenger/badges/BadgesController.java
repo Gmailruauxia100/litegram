@@ -170,6 +170,10 @@ public final class BadgesController {
         if (user == null || badge == null) {
             return;
         }
+        if (ProfileBadgeIndex.document(user.id) != 0 && fragment.getParentActivity() != null) {
+            SupporterMenu.show(fragment, user, account, resourcesProvider);
+            return;
+        }
         showBadgeBulletin(fragment, badge, formatBadgeText(badge, UserObject.getUserName(user)), resourcesProvider, account, containerLayout);
     }
 

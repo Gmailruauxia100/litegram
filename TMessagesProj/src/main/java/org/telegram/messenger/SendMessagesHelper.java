@@ -4070,7 +4070,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         BaseFragment parentFragment,
         Runnable callback
     ) {
-        if (messageObject == null || parentFragment == null) {
+        if (messageObject == null || parentFragment == null || messageObject.oeReactionsHiddenForDialog()) {
             return;
         }
         messageObject.reactionsLastCheckTime = System.currentTimeMillis();

@@ -43,19 +43,31 @@ public final class LocalTransports {
         return prefs().getString("outbound", "");
     }
 
-    public static JSONObject parseOutbound(String text) throws Exception {
-        JSONObject outbound = new JSONObject(text);
-        // Only a single outbound is imported. The client owns the listener and credentials.
-        String protocol = outbound.getString("protocol");
-        if (!java.util.Arrays.asList("vless", "vmess", "trojan", "shadowsocks", "socks", "http", "wireguard").contains(protocol)) {
-            throw new IllegalArgumentException("Unsupported outbound protocol");
+    public static JSONObject parseConfig(String text) throws Exception {
+        JSONObject source = new JSONObject(text);
+        if (!source.has("outbounds")) {
+            source.getString("protocol");
+            source = new JSONObject().put("outbounds", new JSONArray().put(source));
         }
-        outbound.getJSONObject("settings");
-        return outbound;
+        JSONArray outbounds = source.getJSONArray("outbounds");
+        if (outbounds.length() == 0) throw new IllegalArgumentException("Empty outbounds");
+        JSONObject config = new JSONObject().put("outbounds", outbounds);
+        for (String key : new String[]{"dns", "routing", "policy", "observatory", "burstObservatory"}) {
+            if (source.has(key)) config.put(key, source.getJSONObject(key));
+        }
+        return config;
+    }
+
+    public static JSONObject readNodes(String input, String userAgent, String hwid) throws Exception {
+        synchronized (Python.class) {
+            if (!Python.isStarted()) Python.start(new AndroidPlatform(ApplicationLoader.applicationContext));
+        }
+        return new JSONObject(Python.getInstance().getModule("litegram_xray_import")
+                .callAttr("parse", input, userAgent, hwid).toJava(String.class));
     }
 
     public static SharedConfig.ProxyInfo profile(String kind, String config) throws Exception {
-        if (XRAY.equals(kind)) parseOutbound(config);
+        if (XRAY.equals(kind)) parseConfig(config);
         SharedPreferences p = prefs();
         String key = p.getString(kind + ".key", "");
         int port = p.getInt(kind + ".port", 0);
@@ -128,16 +140,73 @@ public final class LocalTransports {
                 LocaleController.getString(R.string.LiteLocalTransportFailed), Toast.LENGTH_LONG).show());
     }
 
-    private static void startXray(ProxySettings proxy, String config) throws Exception {
-        Context context = ApplicationLoader.applicationContext;
-        File binary = new File(context.getApplicationInfo().nativeLibraryDir, "liblitegram_xray.so");
-        if (!binary.canExecute()) throw new IllegalStateException("Xray executable unavailable");
+    private static File assets(Context context) throws Exception {
+        File dir = new File(context.getCacheDir(), "xray-v26.11.9");
+        if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) throw new java.io.IOException();
+        for (String name : new String[]{"geoip.dat", "geosite.dat"}) {
+            File dest = new File(dir, name);
+            if (dest.isFile()) continue;
+            File temp = File.createTempFile(name, ".tmp", dir);
+            try {
+                try (java.io.InputStream in = context.getAssets().open("xray/" + name);
+                     FileOutputStream out = new FileOutputStream(temp)) {
+                    byte[] buf = new byte[16384];
+                    int count;
+                    while ((count = in.read(buf)) != -1) out.write(buf, 0, count);
+                }
+                if (!temp.renameTo(dest) && !dest.isFile()) throw new java.io.IOException();
+            } finally {
+                temp.delete();
+            }
+        }
+        return dir;
+    }
+
+    private static JSONObject clientConfig(ProxySettings proxy, String config) throws Exception {
         JSONObject account = new JSONObject().put("user", proxy.getUser()).put("pass", proxy.getPassword());
         JSONObject socks = new JSONObject().put("auth", "password").put("accounts", new JSONArray().put(account));
         JSONObject inbound = new JSONObject().put("protocol", "socks").put("listen", HOST)
                 .put("port", proxy.getPort()).put("settings", socks);
-        JSONObject root = new JSONObject().put("inbounds", new JSONArray().put(inbound))
-                .put("outbounds", new JSONArray().put(parseOutbound(config)));
+        JSONObject source = new JSONObject(config);
+        String tag = "socks";
+        JSONArray original = source.optJSONArray("inbounds");
+        if (original != null) {
+            for (int i = 0; i < original.length(); i++) {
+                JSONObject entry = original.optJSONObject(i);
+                if (entry != null && "socks".equals(entry.optString("protocol"))) {
+                    tag = entry.optString("tag", tag);
+                    break;
+                }
+            }
+        }
+        return parseConfig(config).put("inbounds", new JSONArray().put(inbound.put("tag", tag)));
+    }
+
+    public static void validateXray(String config) throws Exception {
+        Context context = ApplicationLoader.applicationContext;
+        String executable = new File(context.getApplicationInfo().nativeLibraryDir, "liblitegram_xray.so").getPath();
+        ProxySettings sample = ProxySettings.builder().setUser("litegram").setPassword("test").setPort(1080).build();
+        byte[] json = clientConfig(sample, config).toString().getBytes(StandardCharsets.UTF_8);
+        ProcessBuilder check = new ProcessBuilder(executable, "run", "-test", "-format", "json", "-c", "stdin:");
+        check.environment().put("XRAY_LOCATION_ASSET", assets(context).getPath());
+        check.redirectErrorStream(true);
+        Process process = check.start();
+        try {
+            try (java.io.OutputStream input = process.getOutputStream()) { input.write(json); }
+            try (java.io.InputStream output = process.getInputStream()) {
+                byte[] buffer = new byte[4096];
+                while (output.read(buffer) != -1) { /* May contain credentials. */ }
+            }
+            if (process.waitFor() != 0) throw new IllegalArgumentException("Invalid Xray configuration");
+        } finally {
+            process.destroy();
+        }
+    }
+
+    private static void startXray(ProxySettings proxy, String config) throws Exception {
+        Context context = ApplicationLoader.applicationContext;
+        File binary = new File(context.getApplicationInfo().nativeLibraryDir, "liblitegram_xray.so");
+        JSONObject root = clientConfig(proxy, config);
         File file = File.createTempFile("litegram-xray-", ".json", context.getCacheDir());
         try {
             try (FileOutputStream stream = new FileOutputStream(file)) {
@@ -147,8 +216,10 @@ public final class LocalTransports {
             String supervisor = "exec 3<&0; \"$1\" run -c \"$2\" </dev/null >/dev/null 2>&1 & child=$!; "
                     + "(read line <&3; kill \"$child\" 2>/dev/null) <&3 & guard=$!; "
                     + "wait \"$child\"; status=$?; kill \"$guard\" 2>/dev/null; rm -f \"$2\"; exit $status";
-            Process child = new ProcessBuilder("/system/bin/sh", "-c", supervisor, "litegram",
-                    binary.getAbsolutePath(), file.getAbsolutePath()).start();
+            ProcessBuilder builder = new ProcessBuilder("/system/bin/sh", "-c", supervisor, "litegram",
+                    binary.getAbsolutePath(), file.getAbsolutePath());
+            builder.environment().put("XRAY_LOCATION_ASSET", assets(context).getPath());
+            Process child = builder.start();
             xray = child;
             new Thread(() -> {
                 try {

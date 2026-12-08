@@ -36,6 +36,7 @@ public class Plugin extends com.exteragram.messenger.plugins.Plugin {
     public String appVersion;
     public String sdkVersion;
     public boolean beta;
+    public String category = "";
     public List<String> requirements = new ArrayList<>();
 
     /**

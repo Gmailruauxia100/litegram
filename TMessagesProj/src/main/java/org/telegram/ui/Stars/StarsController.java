@@ -2156,6 +2156,7 @@ public class StarsController {
         boolean checkBalance,
         Long peer
     ) {
+        if (messageObject.oeReactionsHiddenForDialog()) return null;
         final MessageId key = MessageId.from(messageObject);
         final StarsController s = StarsController.getInstance(currentAccount);
         final long totalStars = amount;

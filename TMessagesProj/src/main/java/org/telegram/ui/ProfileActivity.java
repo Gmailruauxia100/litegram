@@ -12189,7 +12189,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             botVerificationDrawable.setColor(ColorUtils.blendARGB(ColorUtils.blendARGB(fromColor, 0x99ffffff, progress), getThemedColor(Theme.key_player_actionBarTitle), mediaHeaderAnimationProgress));
         }
         if (badgeDrawable != null) {
-            badgeDrawable.setColor(ColorUtils.blendARGB(ColorUtils.blendARGB(fromColor, 0x99ffffff, progress), getThemedColor(Theme.key_player_actionBarTitle), mediaHeaderAnimationProgress));
+            badgeDrawable.setColor(null);
         }
         animatedStatusView.setColor(color);
         lastEmojiStatusProgress = progress;

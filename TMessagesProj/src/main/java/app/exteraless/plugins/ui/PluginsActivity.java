@@ -257,6 +257,7 @@ public class PluginsActivity extends BaseFragment {
         List<Plugin> filtered = new ArrayList<>();
         for (Plugin plugin : plugins) {
             if (plugin.getDisplayName().toLowerCase(Locale.ROOT).contains(query)
+                    || plugin.category.toLowerCase(Locale.ROOT).contains(query)
                     || (plugin.id != null && plugin.id.toLowerCase(Locale.ROOT).contains(query))) {
                 filtered.add(plugin);
             }
@@ -373,8 +374,17 @@ public class PluginsActivity extends BaseFragment {
             items.add(PluginUiItem.fullscreen(emptyCell, dp(74), true));
             return;
         }
+        java.util.LinkedHashMap<String, List<Plugin>> groups = new java.util.LinkedHashMap<>();
         for (Plugin plugin : visible) {
-            items.add(PluginCell.Factory.asPlugin(plugin, new PluginRowDelegate(plugin)));
+            String title = controller.isPluginPinned(plugin.id) ? getString(R.string.PluginsPinned)
+                    : TextUtils.isEmpty(plugin.category) ? getString(R.string.LgNoCategory) : plugin.category;
+            groups.computeIfAbsent(title, ignored -> new ArrayList<>()).add(plugin);
+        }
+        for (java.util.Map.Entry<String, List<Plugin>> group : groups.entrySet()) {
+            items.add(UItem.asHeader(group.getKey()));
+            for (Plugin plugin : group.getValue()) {
+                items.add(PluginCell.Factory.asPlugin(plugin, new PluginRowDelegate(plugin)));
+            }
         }
     }
 
@@ -611,6 +621,9 @@ public class PluginsActivity extends BaseFragment {
                     .fullyFormatText(plugin.description)).append("\n\n");
         }
         message.append(plugin.getSubtitle());
+        if (!TextUtils.isEmpty(plugin.category)) {
+            message.append("\n").append(plugin.category);
+        }
         if (plugin.requirements != null && !plugin.requirements.isEmpty()) {
             message.append('\n').append(getString(R.string.PluginsInfoRequirements))
                     .append(": ").append(TextUtils.join(", ", plugin.requirements));
