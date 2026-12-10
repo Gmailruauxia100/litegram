@@ -1464,6 +1464,10 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
         app.exteraless.appearance.ChatHeaderUiHelper.setupChatTopFade(chatActivityFadeView, actionBar,
                 getThemedColor(app.exteraless.appearance.ChatHeaderUiHelper.getChatFadeColorKey()),
                 AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight() + dp(2));
+        if (app.exteraless.appearance.ChatHeaderUiHelper.isMaterial3ChatHeaderStyle() && actionBar.getVisibility() == View.VISIBLE) {
+            chatActivityFadeView.setSolidHeader(AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight() + dp(2),
+                    getThemedColor(app.exteraless.appearance.ChatHeaderUiHelper.getChatFadeColorKey()));
+        }
         chatActivityFadeView.setFadeZoneBottom(AndroidUtilities.navigationBarHeight + dp(9) + dp(44) + dp(7));
         chatActivityFadeView.setFadeHeightBottom(dp(60));
         contentView.addView(chatActivityFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));

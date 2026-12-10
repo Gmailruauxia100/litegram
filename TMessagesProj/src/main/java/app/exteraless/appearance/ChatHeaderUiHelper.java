@@ -77,7 +77,6 @@ public final class ChatHeaderUiHelper {
     public static void setupChatTopFade(ChatActivityFadeView fadeView, ActionBar actionBar, int fadeColor, int actionBarHeight) {
         boolean visible = actionBar.getVisibility() == ActionBar.VISIBLE;
         boolean material = isMaterial3ChatHeaderStyle();
-        fadeView.setSolidHeader(material && visible ? actionBarHeight : 0, fadeColor);
         if (material) {
             fadeView.setFadeTopAlpha(0);
             fadeView.setFadeZoneTop(0);

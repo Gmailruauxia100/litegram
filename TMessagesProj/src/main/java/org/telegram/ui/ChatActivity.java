@@ -5271,10 +5271,6 @@ public class ChatActivity extends BaseFragment implements
             BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate),
             ChatObject.isForum(currentChat));
         app.exteraless.appearance.ChatHeaderUiHelper.applyChatHeaderGlassStyle(actionBar);
-        if (app.exteraless.appearance.ChatHeaderUiHelper.isMaterial3ChatHeaderStyle()) {
-            // setupGlass clears the background installed before the chat content is created.
-            actionBar.setBackgroundColor(ColorUtils.setAlphaComponent(getThemedColor(app.exteraless.appearance.ChatHeaderUiHelper.getChatFadeColorKey()), 255));
-        }
         //actionBar.setChatAvatarContainer(avatarContainer);
         //avatarContainer.setActionBar(actionBar);
         setupHeaderMenuOverlay(parentView);
@@ -6331,8 +6327,9 @@ public class ChatActivity extends BaseFragment implements
                 invalidated = false;
 
                 canvas.save();
-                if ((fragmentTransition == null || (fromPullingDownTransition && !toPullingDownTransition)) && !isInsideContainer) {
-                    // canvas.clipRect(0, chatListViewPaddingTop - chatListViewPaddingVisibleOffset - AndroidUtilities.dp(4), getMeasuredWidth(), getMeasuredHeight() - blurredViewBottomOffset);
+                if (app.exteraless.appearance.ChatHeaderUiHelper.isMaterial3ChatHeaderStyle()) {
+                    // Clip the message layer only. Wallpaper and plugin backgrounds draw behind the header.
+                    canvas.clipRect(0, ChatActivity.this.getClipTop() - getY(), getWidth(), getHeight());
                 }
                 selectorRect.setEmpty();
                 if (pullingDownOffset != 0) {
@@ -19826,6 +19823,7 @@ public class ChatActivity extends BaseFragment implements
             boolean isVideo = messageObject != null && messageObject.eventId == 0 && ((isRoundVideo = messageObject.isRoundVideo()) || messageObject.isVideo());
             if (child == videoPlayerContainer) {
                 canvas.save();
+                clipVideoToMessages(canvas);
                 float transitionOffset = 0;
                 if (pullingDownAnimateProgress != 0) {
                     transitionOffset = (chatListView.getMeasuredHeight() - pullingDownOffset) * pullingDownAnimateProgress;
@@ -19861,6 +19859,7 @@ public class ChatActivity extends BaseFragment implements
                 result = super.drawChild(canvas, child, drawingTime);
                 if (isVideo && child == chatListView && messageObject.type != MessageObject.TYPE_ROUND_VIDEO && videoPlayerContainer != null && videoPlayerContainer.getTag() != null) {
                     canvas.save();
+                    clipVideoToMessages(canvas);
                     float transitionOffset = 0;
                     if (pullingDownAnimateProgress != 0) {
                         transitionOffset = (chatListView.getMeasuredHeight() - pullingDownOffset) * pullingDownAnimateProgress;
@@ -19886,6 +19885,12 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
             return result;
+        }
+
+        private void clipVideoToMessages(Canvas canvas) {
+            if (app.exteraless.appearance.ChatHeaderUiHelper.isMaterial3ChatHeaderStyle()) {
+                canvas.clipRect(0, ChatActivity.this.getClipTop(), getWidth(), getHeight());
+            }
         }
 
         @Override
@@ -53051,11 +53056,8 @@ public class ChatActivity extends BaseFragment implements
         try {
             super.onThemeColorsChanged();
             invalidateGlassSources();
-            if (actionBar != null) {
-                int headerKey = app.exteraless.appearance.ChatHeaderUiHelper.isMaterial3ChatHeaderStyle()
-                        ? app.exteraless.appearance.ChatHeaderUiHelper.getChatFadeColorKey() : Theme.key_actionBarDefault;
-                actionBar.setBackgroundColor(ColorUtils.setAlphaComponent(getThemedColor(headerKey), 255));
-                if (chatActivityFadeView != null) checkUi_topFade();
+            if (actionBar != null && !app.exteraless.appearance.ChatHeaderUiHelper.isMaterial3ChatHeaderStyle()) {
+                actionBar.setBackgroundColor(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_actionBarDefault), 255));
             }
             if (actionBarBackgroundPaint != null) {
                 actionBarBackgroundPaint.setColor(getThemedColor(Theme.key_actionBarDefault));
