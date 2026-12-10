@@ -5271,6 +5271,10 @@ public class ChatActivity extends BaseFragment implements
             BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate),
             ChatObject.isForum(currentChat));
         app.exteraless.appearance.ChatHeaderUiHelper.applyChatHeaderGlassStyle(actionBar);
+        if (app.exteraless.appearance.ChatHeaderUiHelper.isMaterial3ChatHeaderStyle()) {
+            // setupGlass clears the background installed before the chat content is created.
+            actionBar.setBackgroundColor(ColorUtils.setAlphaComponent(getThemedColor(app.exteraless.appearance.ChatHeaderUiHelper.getChatFadeColorKey()), 255));
+        }
         //actionBar.setChatAvatarContainer(avatarContainer);
         //avatarContainer.setActionBar(actionBar);
         setupHeaderMenuOverlay(parentView);
@@ -53047,7 +53051,12 @@ public class ChatActivity extends BaseFragment implements
         try {
             super.onThemeColorsChanged();
             invalidateGlassSources();
-            if (actionBar != null) actionBar.setBackgroundColor(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_actionBarDefault), 255));
+            if (actionBar != null) {
+                int headerKey = app.exteraless.appearance.ChatHeaderUiHelper.isMaterial3ChatHeaderStyle()
+                        ? app.exteraless.appearance.ChatHeaderUiHelper.getChatFadeColorKey() : Theme.key_actionBarDefault;
+                actionBar.setBackgroundColor(ColorUtils.setAlphaComponent(getThemedColor(headerKey), 255));
+                if (chatActivityFadeView != null) checkUi_topFade();
+            }
             if (actionBarBackgroundPaint != null) {
                 actionBarBackgroundPaint.setColor(getThemedColor(Theme.key_actionBarDefault));
             }

@@ -25,6 +25,17 @@ public class ChatActivityFadeView extends View implements Theme.Colorable {
     private BlurredBackgroundWithFadeDrawable fadeDrawableTop;
     private BlurredBackgroundWithFadeDrawable fadeDrawableBottom;
     private int fadeZoneTop, fadeZoneBottom;
+    private int solidHeaderHeight;
+    private final Paint solidHeaderPaint = new Paint();
+
+    public void setSolidHeader(int height, int color) {
+        color = ColorUtils.setAlphaComponent(color, 255);
+        if (solidHeaderHeight != height || solidHeaderPaint.getColor() != color) {
+            solidHeaderHeight = height;
+            solidHeaderPaint.setColor(color);
+            invalidate();
+        }
+    }
 
     public ChatActivityFadeView(Context context) {
         super(context);
@@ -177,6 +188,9 @@ public class ChatActivityFadeView extends View implements Theme.Colorable {
             fadeDrawableBottom.draw(canvas);
         }
         drawOverlay(canvas);
+        if (solidHeaderHeight > 0) {
+            canvas.drawRect(0, 0, getWidth(), solidHeaderHeight, solidHeaderPaint);
+        }
     }
 
     // compact mode follows the design: the background fades out from the edges, through the middle color at 56% (theme keys)

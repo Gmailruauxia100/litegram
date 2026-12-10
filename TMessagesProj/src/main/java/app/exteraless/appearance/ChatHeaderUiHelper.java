@@ -75,12 +75,15 @@ public final class ChatHeaderUiHelper {
     }
 
     public static void setupChatTopFade(ChatActivityFadeView fadeView, ActionBar actionBar, int fadeColor, int actionBarHeight) {
-        if (isMaterial3ChatHeaderStyle()) {
+        boolean visible = actionBar.getVisibility() == ActionBar.VISIBLE;
+        boolean material = isMaterial3ChatHeaderStyle();
+        fadeView.setSolidHeader(material && visible ? actionBarHeight : 0, fadeColor);
+        if (material) {
             fadeView.setFadeTopAlpha(0);
             fadeView.setFadeZoneTop(0);
             return;
         }
-        fadeView.setFadeTopAlpha(actionBar.getVisibility() == ActionBar.VISIBLE ? 255 : 0);
+        fadeView.setFadeTopAlpha(visible ? 255 : 0);
         fadeView.setFadeZoneTop(actionBarHeight);
         fadeView.setFadeHeightTop(getChatTopFadeHeight());
     }
