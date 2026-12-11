@@ -1361,8 +1361,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         if (isTransitionSupport) {
             return;
         }
+        final boolean reactionsHidden = MessageObject.oeReactionsHiddenForDialog(currentAccount, currentDialogId);
         if (isDialogCell || isTopic) {
-            boolean needUpdate = updateHelper.update();
+            boolean needUpdate = updateHelper.update(reactionsHidden);
             if (!needUpdate && currentDialogFolderId == 0 && currentDialogCommunityId == 0 && encryptedChat == null) {
                 return;
             }
@@ -1832,7 +1833,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         }
                         drawCount2 = true;
                         boolean lastMessageIsReaction = false;
-                        if (dialogsType == 0 && currentDialogId > 0 && message.isOutOwner() && message.messageOwner.reactions != null && message.messageOwner.reactions.recent_reactions != null && !message.messageOwner.reactions.recent_reactions.isEmpty() && reactionMentionCount > 0) {
+                        if (!reactionsHidden && dialogsType == 0 && currentDialogId > 0 && message.isOutOwner()
+                                && reactionMentionCount > 0 && message.messageOwner.reactions != null
+                                && message.messageOwner.reactions.recent_reactions != null
+                                && !message.messageOwner.reactions.recent_reactions.isEmpty()) {
                             TLRPC.MessagePeerReaction lastReaction = ReactionFilter.getFirstReaction(currentAccount, message.getDialogId(), message.messageOwner.reactions);
                             long lastReactionPeerId = lastReaction == null ? 0L : MessageObject.getPeerId(lastReaction.peer_id);
                             if (lastReaction != null && lastReaction.unread && lastReactionPeerId > 0 && lastReactionPeerId != UserConfig.getInstance(currentAccount).clientUserId) {
@@ -2275,7 +2279,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     } else {
                         drawMention = false;
                     }
-                    drawReactionMention = ReactionFilter.shouldShowReactionMention(currentAccount, reactionMentionCount, message);
+                    drawReactionMention = !reactionsHidden && ReactionFilter.shouldShowReactionMention(currentAccount, reactionMentionCount, message);
                     drawPollVotesMention = pollVotesMentionCount > 0;
                 }
 
@@ -3906,7 +3910,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
             animatorPollVotesMentionVisible.setValue(pollVotesMentionCount != 0, animated);
             boolean newHasReactionsMentions = reactionMentionCount != 0;
-            if (animated && (newHasReactionsMentions != oldHasReactionsMentions)) {
+            if (!animated || MessageObject.oeReactionsHiddenForDialog(currentAccount, currentDialogId)) {
+                if (reactionsMentionsAnimator != null) {
+                    reactionsMentionsAnimator.cancel();
+                }
+            } else if (newHasReactionsMentions != oldHasReactionsMentions) {
                 if (reactionsMentionsAnimator != null) {
                     reactionsMentionsAnimator.cancel();
                 }
@@ -5859,7 +5867,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             sb.append(LocaleController.formatPluralString("AccDescrMentionCount", mentionCount));
             sb.append(". ");
         }
-        if (ReactionFilter.shouldShowReactionMention(currentAccount, reactionMentionCount, message)) {
+        if (!MessageObject.oeReactionsHiddenForDialog(currentAccount, currentDialogId)
+                && ReactionFilter.shouldShowReactionMention(currentAccount, reactionMentionCount, message)) {
             sb.append(getString(R.string.AccDescrMentionReaction));
             sb.append(". ");
         }
@@ -6475,6 +6484,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         public boolean lastDrawnTranslated;
         public boolean lastDrawnDialogIsFolder;
         public long lastDrawnReadState;
+        private boolean lastDrawnReactionsHidden;
         public int lastDrawnDraftHash;
         public Integer lastDrawnPrintingType;
         public int lastDrawnSizeHash;
@@ -6492,7 +6502,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         long startWaitingTime;
 
 
-        public boolean update() {
+        public boolean update(boolean reactionsHidden) {
             TLRPC.Dialog dialog = null;
             if (!isTopic) {
                 dialog = MessagesController.getInstance(currentAccount).dialogs_dict.get(currentDialogId);
@@ -6571,6 +6581,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     lastDrawnTopicId == topicId &&
                     lastDrawnDialogIsFolder == isFolder &&
                     lastDrawnReadState == readHash &&
+                    lastDrawnReactionsHidden == reactionsHidden &&
                     Objects.equals(lastDrawnPrintingType, printingType) &&
                     lastTopicsCount == topicCount &&
                     draftHash == lastDrawnDraftHash &&
@@ -6607,6 +6618,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             lastDrawnMessageId = messageHash;
             lastDrawnDialogIsFolder = isFolder;
             lastDrawnReadState = readHash;
+            lastDrawnReactionsHidden = reactionsHidden;
             lastDrawnPrintingType = printingType;
             lastDrawnSizeHash = sizeHash;
             lastDrawnDraftHash = draftHash;
