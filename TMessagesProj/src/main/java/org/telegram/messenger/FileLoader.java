@@ -675,6 +675,21 @@ public class FileLoader extends BaseController {
         });
     }
 
+    public void recheckLoadingQueues() {
+        fileLoaderQueue.postRunnable(() -> {
+            for (FileLoaderPriorityQueue queue : smallFilesQueue) {
+                if (queue != null) {
+                    queue.checkLoadingOperations(true);
+                }
+            }
+            for (FileLoaderPriorityQueue queue : largeFilesQueue) {
+                if (queue != null) {
+                    queue.checkLoadingOperations(true);
+                }
+            }
+        });
+    }
+
     public void cancel(FileLoadOperation operation) {
         if (operation == null) return;
         final String fileName = operation.getFileName();

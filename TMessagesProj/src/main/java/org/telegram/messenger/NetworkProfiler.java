@@ -15,6 +15,8 @@ import androidx.annotation.Nullable;
 
 import org.telegram.tgnet.ConnectionsManager;
 
+import tw.nekomimi.nekogram.utils.DnsFactory;
+
 import java.net.InetAddress;
 import java.util.List;
 import java.util.Objects;
@@ -220,6 +222,7 @@ public final class NetworkProfiler {
                 network = activeNetwork;
                 dnsRoute = null;
                 nextDnsCheckAt = 0;
+                DnsFactory.resetIpStrategy();
                 resetConnectionMeasurements();
                 speedBps = 0;
                 averageBps = 0;
@@ -243,6 +246,8 @@ public final class NetworkProfiler {
                             Build.VERSION.SDK_INT >= 28 && properties.isPrivateDnsActive(),
                             Build.VERSION.SDK_INT >= 28 ? properties.getPrivateDnsServerName() : null);
                     if (dnsRoute != null && !dnsRoute.equals(currentDns)) {
+                        DnsFactory.resetIpStrategy();
+                        ConnectionsManager.clearDnsCache();
                         resetConnectionMeasurements();
                     }
                     dnsRoute = currentDns;

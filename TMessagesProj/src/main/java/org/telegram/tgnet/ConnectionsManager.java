@@ -999,8 +999,13 @@ public class ConnectionsManager extends BaseController {
                 || state == ConnectionStateWaitingForNetwork;
     }
 
+    public static void clearDnsCache() {
+        AndroidUtilities.runOnUIThread(() -> dnsCache.clear());
+    }
+
     public static void onLitegramNetworkChanged(boolean hasNetwork) {
         dnsCache.clear();
+        DnsFactory.resetIpStrategy();
         for (ConnectionsManager manager : Instance) {
             if (manager != null && manager.getUserConfig().isClientActivated()) {
                 if (hasNetwork && !ApplicationLoader.mainInterfacePaused) {
@@ -1012,12 +1017,30 @@ public class ConnectionsManager extends BaseController {
         }
     }
 
+    public static void onLocalTransportReady() {
+        AndroidUtilities.runOnUIThread(() -> {
+            dnsCache.clear();
+            for (ConnectionsManager manager : Instance) {
+                if (manager != null && manager.getUserConfig().isClientActivated()
+                        && manager.connectionState != ConnectionStateConnected) {
+                    manager.retryTelegramConnection();
+                }
+            }
+        });
+    }
+
     public static boolean retryWaitingForNetworkWithPendingText() {
+        return retryPendingTextConnection();
+    }
+
+    public static boolean retryPendingTextConnection() {
         ConnectionsManager manager = Instance[UserConfig.selectedAccount];
-        if (manager == null || manager.connectionState != ConnectionStateWaitingForNetwork
+        if (manager == null || !manager.getUserConfig().isClientActivated()
                 || !manager.getSendMessagesHelper().hasPendingTextMessages()) {
             return false;
         }
+        clearDnsCache();
+        DnsFactory.resetIpStrategy();
         manager.retryTelegramConnection();
         return true;
     }
@@ -1397,10 +1420,16 @@ public class ConnectionsManager extends BaseController {
             try {
                 InetAddress[] resolvedAddresses = DnsFactory.lookup(currentHostName).toArray(new InetAddress[0]);
                 for (InetAddress address : resolvedAddresses) {
-                    addresses.add(address.getHostAddress());
+                    String hostAddress = address != null ? address.getHostAddress() : null;
+                    if (!TextUtils.isEmpty(hostAddress)) {
+                        addresses.add(hostAddress);
+                    }
                 }
             } catch (Exception e) {
                 FileLog.e(e);
+            }
+            if (addresses.isEmpty()) {
+                return null;
             }
             return new ResolvedDomain(addresses, SystemClock.elapsedRealtime());
         }
@@ -1416,7 +1445,7 @@ public class ConnectionsManager extends BaseController {
                 URLConnection httpConnection = downloadUrl.openConnection();
                 httpConnection.addRequestProperty("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 10_0 like Mac OS X) AppleWebKit/602.1.38 (KHTML, like Gecko) Version/10.0 Mobile/14A5297c Safari/602.1");
                 httpConnection.addRequestProperty("Host", "dns.google.com");
-                httpConnection.setConnectTimeout(1000);
+                httpConnection.setConnectTimeout(1500);
                 httpConnection.setReadTimeout(2000);
                 httpConnection.connect();
                 httpConnectionStream = httpConnection.getInputStream();
@@ -1442,9 +1471,14 @@ public class ConnectionsManager extends BaseController {
                     if (len > 0) {
                         ArrayList<String> addresses = new ArrayList<>(len);
                         for (int a = 0; a < len; a++) {
-                            addresses.add(array.getJSONObject(a).getString("data"));
+                            String dataAddr = array.getJSONObject(a).optString("data");
+                            if (!TextUtils.isEmpty(dataAddr)) {
+                                addresses.add(dataAddr);
+                            }
                         }
-                        return new ResolvedDomain(addresses, SystemClock.elapsedRealtime());
+                        if (!addresses.isEmpty()) {
+                            return new ResolvedDomain(addresses, SystemClock.elapsedRealtime());
+                        }
                     }
                 }
             } catch (Throwable e) {
@@ -1466,19 +1500,26 @@ public class ConnectionsManager extends BaseController {
                 }
             }
             try {
-                InetAddress address = InetAddress.getByName(currentHostName);
-                ArrayList<String> addresses = new ArrayList<>(1);
-                addresses.add(address.getHostAddress());
-                return new ResolvedDomain(addresses, SystemClock.elapsedRealtime());
+                InetAddress[] resolved = InetAddress.getAllByName(currentHostName);
+                ArrayList<String> addresses = new ArrayList<>(resolved.length);
+                for (InetAddress address : resolved) {
+                    String hostAddress = address != null ? address.getHostAddress() : null;
+                    if (!TextUtils.isEmpty(hostAddress)) {
+                        addresses.add(hostAddress);
+                    }
+                }
+                if (!addresses.isEmpty()) {
+                    return new ResolvedDomain(addresses, SystemClock.elapsedRealtime());
+                }
             } catch (Exception e) {
                 FileLog.e(e, false);
             }
-            return null;
+            return dnsFactoryLookup();
         }
 
         @Override
         protected void onPostExecute(final ResolvedDomain result) {
-            if (result != null) {
+            if (result != null && result.addresses != null && !result.addresses.isEmpty()) {
                 dnsCache.put(currentHostName, result);
                 for (int a = 0, N = addresses.size(); a < N; a++) {
                     String address = result.getAddress();
@@ -1720,6 +1761,13 @@ public class ConnectionsManager extends BaseController {
                 currentTask = null;
                 if (result != null) {
                     native_applyDnsConfig(currentAccount, result.address, AccountInstance.getInstance(currentAccount).getUserConfig().getClientPhone(), responseDate);
+                } else if (NekoConfig.dnsType.Int() == NekoConfig.DNS_TYPE_DEFAULT) {
+                    if (BuildVars.LOGS_ENABLED) {
+                        FileLog.d("failed to get mozilla txt result, fallback to ip doh");
+                    }
+                    DnsTxtLoadTask task = new DnsTxtLoadTask(currentAccount, false);
+                    task.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR, null, null, null);
+                    currentTask = task;
                 } else {
                     if (BuildVars.LOGS_ENABLED) {
                         FileLog.d("failed to get mozilla txt result");
@@ -1733,16 +1781,25 @@ public class ConnectionsManager extends BaseController {
 
         private int currentAccount;
         private int responseDate;
+        private final boolean fallbackToGoogle;
 
         public DnsTxtLoadTask(int instance) {
+            this(instance, true);
+        }
+
+        public DnsTxtLoadTask(int instance, boolean fallbackToGoogle) {
             super();
             currentAccount = instance;
+            this.fallbackToGoogle = fallbackToGoogle;
         }
 
         protected NativeByteBuffer doInBackground(Void... voids) {
             String domain = native_isTestBackend(currentAccount) != 0 ? "tapv3.stel.com" : AccountInstance.getInstance(currentAccount).getMessagesController().dcDomainName;
             try {
                 List<String> arrayList = DnsFactory.getTxtRecords(domain);
+                if (arrayList.isEmpty()) {
+                    return null;
+                }
                 Collections.sort(arrayList, (o1, o2) -> {
                     int l1 = o1.length();
                     int l2 = o2.length();
@@ -1773,12 +1830,14 @@ public class ConnectionsManager extends BaseController {
                 currentTask = null;
                 if (result != null) {
                     native_applyDnsConfig(currentAccount, result.address, AccountInstance.getInstance(currentAccount).getUserConfig().getClientPhone(), responseDate);
-                } else {
+                } else if (fallbackToGoogle) {
                     FileLog.d("failed to get custom dns txt result");
                     FileLog.d("start google task");
                     GoogleDnsLoadTask task = new GoogleDnsLoadTask(currentAccount);
                     task.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR, null, null, null);
                     currentTask = task;
+                } else {
+                    FileLog.d("failed to get doh txt fallback result");
                 }
             });
         }

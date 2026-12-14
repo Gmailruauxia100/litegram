@@ -128,6 +128,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -147,7 +148,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     private final HashMap<String, ArrayList<DelayedMessage>> delayedMessages = new HashMap<>();
     private final SparseArray<MessageObject> unsentMessages = new SparseArray<>();
     private final SparseArray<TLRPC.Message> sendingMessages = new SparseArray<>();
-    private final HashMap<Integer, Long> pendingTextMessages = new HashMap<>();
+    private final ConcurrentHashMap<Integer, Long> pendingTextMessages = new ConcurrentHashMap<>();
     private final SparseArray<TLRPC.Message> editingMessages = new SparseArray<>();
     private final SparseArray<TLRPC.Message> uploadMessages = new SparseArray<>();
     private final LongSparseArray<Integer> sendingMessagesIdDialogs = new LongSparseArray<>();
@@ -1002,6 +1003,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         unsentMessages.clear();
         sendingMessages.clear();
         pendingTextMessages.clear();
+        FileLoader.getInstance(currentAccount).recheckLoadingQueues();
         editingMessages.clear();
         sendingMessagesIdDialogs.clear();
         uploadMessages.clear();
@@ -7779,7 +7781,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     protected TLRPC.Message removeFromSendingMessages(int mid, boolean scheduled) {
-        pendingTextMessages.remove(mid);
+        if (pendingTextMessages.remove(mid) != null) {
+            TrafficPolicy.getInstance().onPendingTextChanged(currentAccount);
+        }
         TLRPC.Message message;
         if (mid > 0) {
             message = editingMessages.get(mid);
@@ -8306,11 +8310,13 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
 
         int requestFlags = ConnectionsManager.RequestFlagCanCompress | ConnectionsManager.RequestFlagInvokeAfter;
-        final boolean trackText = !scheduled && req instanceof TLRPC.TL_messages_sendMessage text && text.rich_message == null;
+        final boolean trackText = !scheduled && ((req instanceof TLRPC.TL_messages_sendMessage text && text.rich_message == null)
+                || (req instanceof TLRPC.TL_messages_editMessage edit && edit.media == null));
         final long startedAt = trackText ? SystemClock.elapsedRealtime() : 0;
         if (trackText) {
             pendingTextMessages.putIfAbsent(newMsgObj.id, startedAt);
             TrafficPolicy.getInstance().logDiagnostic("text-request=queued");
+            TrafficPolicy.getInstance().onPendingTextChanged(currentAccount);
             requestFlags |= ConnectionsManager.RequestFlagPrioritizeText;
         }
         newMsgObj.reqId = getConnectionsManager().sendRequest(req, (response, error) -> {

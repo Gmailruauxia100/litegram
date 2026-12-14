@@ -31,6 +31,9 @@ public final class TrafficPolicy {
     private static final String PREF_AUTO = "litegram_traffic_auto";
     private static final String PREF_MANUAL = "litegram_traffic_manual";
     private static final long RECONNECT_LIMIT_MS = 8_000;
+    private static final long PENDING_TEXT_GUARD_MS = 3_500;
+    private static final long PENDING_TEXT_RETRY_INTERVAL_MS = 15_000;
+    private static final int PING_TEXT_MS = 2_500;
     private static final long RECONNECT_RECOVERY_MS = 5_000;
     private static final long PROBE_TIMEOUT_RECOVERY_MS = 30_000;
     private static final long BANDWIDTH_VALID_MS = 6 * 60_000;
@@ -141,7 +144,7 @@ public final class TrafficPolicy {
             lastPing = observations.ping();
             double pingMs = lastPing.value();
             logDiagnostic("ping=" + Math.round(pingMs) + " ms");
-            if (pingMs >= 4_000) {
+            if (pingMs >= PING_TEXT_MS) {
                 guardText(now, "telegram-ping " + Math.round(pingMs) + "ms");
                 ping.confirm(Mode.TEXT, now);
             } else if (pingMs >= (ping.mode == Mode.LITE ? 1_100 : 1_400)) {
@@ -158,17 +161,27 @@ public final class TrafficPolicy {
             } else if (now - connectingSince >= RECONNECT_LIMIT_MS) {
                 if (now - connectingSince >= 2 * RECONNECT_LIMIT_MS) guardText(now, "reconnecting");
                 reconnectGuardUntil = now + RECONNECT_RECOVERY_MS;
-                if (!ApplicationLoader.mainInterfacePaused && now - lastConnectionRetry >= 30_000
-                        && ConnectionsManager.retryWaitingForNetworkWithPendingText()) {
+                if (!ApplicationLoader.mainInterfacePaused && now - lastConnectionRetry >= PENDING_TEXT_RETRY_INTERVAL_MS
+                        && ConnectionsManager.retryPendingTextConnection()) {
                     lastConnectionRetry = now;
                 }
             }
         } else {
             connectingSince = -1;
         }
-        if (UserConfig.getInstance(account).isClientActivated()) {
-            long pendingMs = SendMessagesHelper.getInstance(account).oldestPendingTextAge(now);
-            if (pendingMs >= RECONNECT_LIMIT_MS) guardText(now, "unconfirmed-text");
+        if (account >= 0 && UserConfig.getInstance(account).isClientActivated()) {
+            SendMessagesHelper helper = SendMessagesHelper.getInstance(account);
+            if (helper.hasPendingTextMessages()) {
+                long pendingMs = helper.oldestPendingTextAge(now);
+                if (pendingMs >= PENDING_TEXT_GUARD_MS) {
+                    guardText(now, "unconfirmed-text");
+                }
+                if (pendingMs >= RECONNECT_LIMIT_MS && !ApplicationLoader.mainInterfacePaused
+                        && now - lastConnectionRetry >= PENDING_TEXT_RETRY_INTERVAL_MS
+                        && ConnectionsManager.retryPendingTextConnection()) {
+                    lastConnectionRetry = now;
+                }
+            }
         }
         speedProbe.update(profiler, auto);
         var result = speedProbe.getResult();
@@ -191,16 +204,17 @@ public final class TrafficPolicy {
         logDiagnostic((probe ? "test=" : "transfer=") + Math.round(kbps) + " kbps");
         if (kbps < thresholdLiteKbps * .5) {
             bandwidth.confirm(Mode.TEXT, now);
-            if (auto) speedProbe.scheduleConfirmation(now);
         } else if (measured == Mode.TEXT && bandwidth.mode != Mode.TEXT && bandwidth.candidate != Mode.TEXT) {
             bandwidth.confirm(Mode.LITE, now);
             bandwidth.candidate = Mode.TEXT;
-            if (auto) {
+            if (auto && ping.mode.ordinal() < Mode.LITE.ordinal()) {
                 speedProbe.scheduleConfirmation(now);
             }
         } else {
             bandwidth.observe(measured, now);
-            if (auto && bandwidth.candidate != null) speedProbe.scheduleConfirmation(now);
+            if (auto && bandwidth.candidate != null && measured != Mode.TEXT && ping.mode.ordinal() < Mode.LITE.ordinal()) {
+                speedProbe.scheduleConfirmation(now);
+            }
         }
     }
 
@@ -226,20 +240,46 @@ public final class TrafficPolicy {
     private Mode automaticMode(long now, boolean connected) {
         if (now < textGuardUntil) return Mode.TEXT;
         if (!connected) {
-            return Mode.ECO;
+            return account >= 0 && UserConfig.getInstance(account).isClientActivated()
+                    && SendMessagesHelper.getInstance(account).hasPendingTextMessages()
+                    ? Mode.TEXT : Mode.ECO;
         }
         Mode connectionMode = now < reconnectGuardUntil && ping.mode.ordinal() < Mode.LITE.ordinal() ? Mode.LITE : ping.mode;
         return connectionMode.ordinal() > bandwidth.mode.ordinal() ? connectionMode : bandwidth.mode;
+    }
+
+    public synchronized boolean isAutomaticProbeSuppressed() {
+        return SystemClock.elapsedRealtime() < textGuardUntil
+                || current == Mode.TEXT
+                || ping.mode == Mode.TEXT;
+    }
+
+    public synchronized void onPendingTextChanged(int targetAccount) {
+        Mode previous = current;
+        if (auto && targetAccount == UserConfig.selectedAccount) {
+            account = targetAccount;
+            setCurrent(automaticMode(SystemClock.elapsedRealtime(), NetworkProfiler.getInstance().isConnected()));
+        }
+        if (current == previous || (current != Mode.TEXT && previous != Mode.TEXT)) {
+            FileLoader.getInstance(targetAccount).recheckLoadingQueues();
+        }
     }
 
     private void setCurrent(Mode mode) {
         if (mode == current) {
             return;
         }
+        Mode previous = current;
         logDiagnostic("mode=" + current + "->" + mode + " auto=" + auto + " bandwidth=" + bandwidth.mode + " latency=" + ping.mode
                 + " reason=" + (!auto ? "manual" : SystemClock.elapsedRealtime() < textGuardUntil ? textReason
                 : SystemClock.elapsedRealtime() < reconnectGuardUntil ? "reconnecting" : "measurements"));
         current = mode;
+        if (mode == Mode.TEXT || previous == Mode.TEXT) {
+            int targetAccount = account >= 0 ? account : UserConfig.selectedAccount;
+            if (UserConfig.getInstance(targetAccount).isClientActivated()) {
+                FileLoader.getInstance(targetAccount).recheckLoadingQueues();
+            }
+        }
         for (Listener listener : listeners) {
             try {
                 listener.onTrafficModeChanged(mode, auto);

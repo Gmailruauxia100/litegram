@@ -103,6 +103,8 @@ public class FileLoaderPriorityQueue {
                 workerQueue.postRunnable(checkVisibleStoryRunnable, 250);
             }
         }
+        boolean textMode = TrafficPolicy.getInstance().getMode() == TrafficPolicy.Mode.TEXT;
+        boolean hasPendingText = SendMessagesHelper.getInstance(currentAccount).hasPendingTextMessages();
         for (int i = 0; i < allOperations.size(); i++) {
             FileLoadOperation prevOperation = i > 0 ? allOperations.get(i - 1) : null;
             FileLoadOperation operation = allOperations.get(i);
@@ -123,6 +125,8 @@ public class FileLoaderPriorityQueue {
                     pauseAllNextOperations = true;
                 }
             }
+            boolean deferOperation = (textMode && operation.getPriority() <= PRIORITY_VALUE_LOW)
+                    || (hasPendingText && !operation.isForceRequest() && operation.getPriority() < PRIORITY_VALUE_MAX);
             if (operation.preFinished) {
                 //operation will not use connections
                 //just skip
@@ -130,7 +134,7 @@ public class FileLoaderPriorityQueue {
 //                if (BuildVars.DEBUG_PRIVATE_VERSION)
 //                    FileLog.d("{"+name+"}.checkLoadingOperationInternal: #" + i + " "+operation.getFileName()+" priority="+operation.getPriority()+" isStory="+operation.isStory+" preFinished="+ operation.preFinished+" pauseAllNextOperations=" + pauseAllNextOperations + " max=" + max + " => skip");
                 continue;
-            } else if (!pauseAllNextOperations && i < max) {
+            } else if (!deferOperation && !pauseAllNextOperations && i < max) {
 //                if (BuildVars.DEBUG_PRIVATE_VERSION)
 //                    FileLog.d("{"+name+"}.checkLoadingOperationInternal: #" + i + " " +operation.getFileName()+" priority="+operation.getPriority()+" isStory="+operation.isStory+" preFinished="+ operation.preFinished+" pauseAllNextOperations=" + pauseAllNextOperations + " max=" + max + " => start");
                 tmpListOperations.add(operation);

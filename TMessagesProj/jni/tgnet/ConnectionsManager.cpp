@@ -2026,7 +2026,7 @@ void ConnectionsManager::sendRequest(TLObject *object, onCompleteFunc onComplete
                 // Move ahead of queued reads, keeping the order of pending sends.
                 while (position != requestsQueue.begin()) {
                     auto previous = std::prev(position);
-                    if (((*previous)->requestFlags & RequestFlagInvokeAfter) != 0) {
+                    if (((*previous)->requestFlags & RequestFlagPrioritizeText) != 0) {
                         break;
                     }
                     position = previous;

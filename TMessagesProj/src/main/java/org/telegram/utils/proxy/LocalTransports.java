@@ -13,11 +13,14 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.tgnet.ConnectionsManager;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -133,8 +136,11 @@ public final class LocalTransports {
                     }
                     Python.getInstance().getModule("litegram_flowseal.android").callAttr("start",
                             settings.getPort(), settings.getSecret().substring(2));
+                    ConnectionsManager.onLocalTransportReady();
                 } else if (XRAY.equals(kind)) {
-                    startXray(settings, config);
+                    Process child = startXray(settings, config);
+                    waitForLocalPort(settings.getPort(), child);
+                    ConnectionsManager.onLocalTransportReady();
                 }
                 active = signature;
             } catch (Exception e) {
@@ -212,7 +218,27 @@ public final class LocalTransports {
         }
     }
 
-    private static void startXray(ProxySettings proxy, String config) throws Exception {
+    private static void waitForLocalPort(int port, Process child) {
+        long deadline = android.os.SystemClock.elapsedRealtime() + 1_500;
+        while (android.os.SystemClock.elapsedRealtime() < deadline) {
+            if (!child.isAlive()) {
+                return;
+            }
+            try (Socket socket = new Socket()) {
+                socket.connect(new InetSocketAddress(HOST, port), 100);
+                return;
+            } catch (Exception ignored) {
+                try {
+                    Thread.sleep(50);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
+        }
+    }
+
+    private static Process startXray(ProxySettings proxy, String config) throws Exception {
         Context context = ApplicationLoader.applicationContext;
         File binary = new File(context.getApplicationInfo().nativeLibraryDir, "liblitegram_xray.so");
         JSONObject root = clientConfig(proxy, config);
@@ -244,6 +270,7 @@ public final class LocalTransports {
                     Thread.currentThread().interrupt();
                 }
             }, "LitegramXrayMonitor").start();
+            return child;
         } catch (Exception e) {
             file.delete();
             throw e;
