@@ -102,9 +102,9 @@ public final class TrafficPolicy {
             }
         }
         auto = savedMode == null && prefs.getBoolean(PREF_AUTO, true);
-        thresholdLiteKbps = Math.max(1, prefs.getInt("litegram_traffic_th_lite", 1000));
-        thresholdEcoKbps = Math.max(thresholdLiteKbps, prefs.getInt("litegram_traffic_th_eco", 5000));
-        thresholdFullKbps = Math.max(thresholdEcoKbps, prefs.getInt("litegram_traffic_th_full", 10000));
+        thresholdLiteKbps = Math.max(1, prefs.getInt("litegram_traffic_th_lite", 250));
+        thresholdEcoKbps = Math.max(thresholdLiteKbps, prefs.getInt("litegram_traffic_th_eco", 900));
+        thresholdFullKbps = Math.max(thresholdEcoKbps, prefs.getInt("litegram_traffic_th_full", 3000));
         setCurrent(auto ? bandwidth.mode : manual);
         initialized = true;
         NetworkProfiler.getInstance().setListener(this::onNetworkSample);
@@ -210,6 +210,8 @@ public final class TrafficPolicy {
             if (auto && ping.mode.ordinal() < Mode.LITE.ordinal()) {
                 speedProbe.scheduleConfirmation(now);
             }
+        } else if (probe && measured.ordinal() < bandwidth.mode.ordinal()) {
+            bandwidth.confirm(measured, now);
         } else {
             bandwidth.observe(measured, now);
             if (auto && bandwidth.candidate != null && measured != Mode.TEXT && ping.mode.ordinal() < Mode.LITE.ordinal()) {

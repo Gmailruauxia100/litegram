@@ -160,11 +160,23 @@ public final class NetworkProfiler {
                 new Observation(pingMs));
     }
 
+    public double estimateThroughputKbps(int bytes, long elapsedMs) {
+        if (bytes <= 0 || elapsedMs <= 0) {
+            return 0;
+        }
+        Observations current = observations;
+        long rttMs = current.ping() != null ? Math.round(current.ping().value()) : 0;
+        long transferMs = rttMs > 0
+                ? Math.max(elapsedMs - Math.min(rttMs, elapsedMs / 2), 1)
+                : elapsedMs;
+        return bytes * 8.0 / transferMs;
+    }
+
     /** Use file data only, timed from the native send callback. Small replies mostly measure latency. */
     public synchronized void noteDownload(int generation, int bytes, long elapsedMs) {
         Observations previous = observations;
         if (generation == previous.generation() && bytes >= MIN_DOWNLOAD_SAMPLE_BYTES && elapsedMs > 0) {
-            observations = new Observations(generation, new Observation(bytes * 8.0 / elapsedMs),
+            observations = new Observations(generation, new Observation(estimateThroughputKbps(bytes, elapsedMs)),
                     previous.transfer(), previous.ping());
         }
     }

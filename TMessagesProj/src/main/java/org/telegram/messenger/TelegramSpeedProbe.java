@@ -9,11 +9,12 @@ import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** A bounded download through the account's existing MTProto transport. All state is owned by the UI thread. */
 public final class TelegramSpeedProbe {
 
-    private static final int SAMPLE_BYTES = 64 * 1024;
+    private static final int SAMPLE_BYTES = 128 * 1024;
     private static final int MIN_SAMPLE_BYTES = 16 * 1024;
     private static final long REQUEST_TIMEOUT_MS = 8_000;
     private static final long AUTO_INTERVAL_MS = 3 * 60_000;
@@ -156,6 +157,7 @@ public final class TelegramSpeedProbe {
         request.location = location;
         request.limit = SAMPLE_BYTES;
         long startedAt = SystemClock.elapsedRealtime();
+        AtomicLong sentAt = new AtomicLong(-1);
         run.timeout = () -> {
             if (active == run) {
                 run.manager.cancelRequest(run.token, true);
@@ -163,10 +165,12 @@ public final class TelegramSpeedProbe {
             }
         };
         run.token = run.manager.sendRequest(request, (response, error) -> {
-            long elapsed = SystemClock.elapsedRealtime() - startedAt;
+            long completedAt = SystemClock.elapsedRealtime();
+            long begin = sentAt.get();
+            long elapsed = completedAt - (begin >= 0 ? begin : startedAt);
             int bytes = response instanceof TLRPC.TL_upload_file file && file.bytes != null ? file.bytes.limit() : -1;
             handler.post(() -> onResponse(run, bytes, elapsed));
-        }, null, null,
+        }, null, () -> sentAt.compareAndSet(-1, SystemClock.elapsedRealtime()),
                 ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagDoNotWaitFloodWait,
                 run.source.dcId(), ConnectionsManager.ConnectionTypeDownload, true);
         handler.postDelayed(run.timeout, REQUEST_TIMEOUT_MS);
@@ -186,7 +190,7 @@ public final class TelegramSpeedProbe {
         } else if (bytes < 0 || bytes > SAMPLE_BYTES || elapsed <= 0) {
             finish(run, Status.UNAVAILABLE, 0);
         } else if (bytes >= MIN_SAMPLE_BYTES) {
-            long kbps = Math.max(1, Math.round(bytes * 8.0 / elapsed));
+            long kbps = Math.max(1, Math.round(profiler.estimateThroughputKbps(bytes, elapsed)));
             TrafficPolicy.getInstance().logDiagnostic("telegram-file bytes=" + bytes + " elapsed_ms=" + elapsed);
             finish(run, Status.READY, kbps);
         } else {
