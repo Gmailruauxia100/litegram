@@ -60,4 +60,27 @@
     <string name="LgBannerButtonLabel">Текст кнопки «Открыть»</string>
     <string name="LgResetBannerLabel">Сбросить</string>
     <string name="LgSupporterCredit">На основе exteraGram</string>
+    <string name="LgXrayOutbounds">Исходящие и роутинг</string>
+    <string name="LgXraySniffing">Сниффинг трафика</string>
+    <string name="LgXraySniffingAuto">Авто (если есть routing или DNS)</string>
+    <string name="LgXraySniffingAlways">Всегда включён</string>
+    <string name="LgXraySniffingOff">Выключен</string>
+    <string name="LgXrayLogs">Лог диагностики</string>
+    <string name="LgXrayNoLogs">Записей в логе пока нет.</string>
+    <string name="LgXrayDefaultOutbound">Основной</string>
+    <string name="LgWsProxySettings">Настройки tg-ws-proxy</string>
+    <string name="LgWsFallbackCf">Резервный обход через Cloudflare</string>
+    <string name="LgWsH2Media">HTTP/2 для медиа через Cloudflare</string>
+    <string name="LgWsPoolSize">Размер пула WebSocket на DC</string>
+    <string name="LgWsNoTls">Без TLS для Cloudflare (порт 80)</string>
+    <string name="LgWsFakeTlsDomain">Домен Fake TLS SNI (необязательно)</string>
+    <string name="LgWsCfDomains">Свои домены Cloudflare (необязательно)</string>
+    <string name="LgWsWorkerDomains">Домены Cloudflare Worker (необязательно)</string>
+    <string name="LgWsDcRedirects">Переопределение DC IP (DC:IP)</string>
+    <string name="LgWsRestart">Перезапустить</string>
+    <string name="LgWsStatusRunning">Работает</string>
+    <string name="LgWsStatusStopped">Остановлен</string>
+    <string name="LgWsSettingsSaved">Настройки tg-ws-proxy сохранены</string>
+    <string name="LgInfiniteRoundVideos">Бесконечные кружки</string>
+    <string name="LgInfiniteRoundVideosDesc">После 60 секунд автоматически продолжает запись в x2, x3… и отправляет все кружки по порядку.</string>
 </resources>

@@ -22,6 +22,7 @@ if __name__ == '__main__' and (__package__ is None or __package__ == ''):
 
 from .utils import *
 from .stats import stats
+from . import config as _proxy_cfg_mod
 from .config import proxy_config, parse_dc_ip_list, start_cfproxy_domain_refresh, coerce_domain_list
 from .bridge import MsgSplitter, CryptoCtx, do_fallback, bridge_ws_reencrypt, reset_tcp_backoff
 from .cf_websocket import reset_cf_timeouts
@@ -558,6 +559,7 @@ async def _run(stop_event: Optional[asyncio.Event] = None):
         if cf_h2_pool is not None:
             await cf_h2_pool.close()
             cf_h2_pool = None
+        _proxy_cfg_mod._refresh_stop.set()
         _server_instance = _server_stop_event = None
         log_stats_task.cancel()
         try:

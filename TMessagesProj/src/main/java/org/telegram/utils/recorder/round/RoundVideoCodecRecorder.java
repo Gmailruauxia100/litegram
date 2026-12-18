@@ -8,6 +8,7 @@ import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
 import android.media.MediaRecorder;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Process;
 import android.os.SystemClock;
 import android.view.Surface;
@@ -24,6 +25,10 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
         void onError(@NonNull Exception error);
     }
 
+    interface WriterSplitListener {
+        void onWriterRolledOver(@NonNull RoundVideoMp4Writer finishedWriter, long durationMs);
+    }
+
     private static final int AUDIO_SAMPLE_RATE = 48_000;
     private static final int AUDIO_BIT_RATE = 64_000;
     private static final int AUDIO_BYTES_PER_FRAME = 2;
@@ -36,7 +41,16 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
     private static final long WORKER_JOIN_TIMEOUT_MS = 5000;
     private static final long WORKER_ABANDON_TIMEOUT_MS = 1000;
 
-    private final RoundVideoMp4Writer writer;
+    private volatile RoundVideoMp4Writer writer;
+    private volatile long writerTimelineOffsetUs;
+    private final Object splitLock = new Object();
+    private RoundVideoMp4Writer pendingNextWriter;
+    private WriterSplitListener pendingSplitListener;
+    private RoundVideoMp4Writer splitOldWriter;
+    private WriterSplitListener activeSplitListener;
+    private long splitCutoffPtsUs = Long.MIN_VALUE;
+    private MediaFormat cachedVideoFormat;
+    private MediaFormat cachedAudioFormat;
     private final long timelineOffsetUs;
     private final int outputSize;
     private final int videoBitrate;
@@ -104,6 +118,7 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
             @NonNull ErrorListener segmentRejectedListener
     ) {
         this.writer = writer;
+        this.writerTimelineOffsetUs = timelineOffsetUs;
         this.timelineOffsetUs = timelineOffsetUs;
         this.outputSize = outputSize;
         this.videoBitrate = videoBitrate;
@@ -242,6 +257,28 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
         return cutoffUs;
     }
 
+    void requestWriterSplit(
+            @NonNull RoundVideoMp4Writer nextWriter,
+            @NonNull WriterSplitListener listener
+    ) {
+        synchronized (splitLock) {
+            if (stopping || segmentRejected || pendingNextWriter != null || splitOldWriter != null) {
+                return;
+            }
+            pendingNextWriter = nextWriter;
+            pendingSplitListener = listener;
+        }
+        MediaCodec codec = videoCodec;
+        if (codec != null) {
+            try {
+                Bundle params = new Bundle();
+                params.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
+                codec.setParameters(params);
+            } catch (IllegalStateException ignore) {
+            }
+        }
+    }
+
     private void resetStats() {
         stopping = false;
         workersAbandoned = false;
@@ -353,11 +390,37 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
                 } else if (index >= 0) {
                     if (isMediaBuffer(info)) {
                         if (info.presentationTimeUs < stopPresentationTimeUs) {
+                            RoundVideoMp4Writer targetWriter = writer;
+                            long targetOffsetUs = writerTimelineOffsetUs;
+                            if ((info.flags & MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0) {
+                                synchronized (splitLock) {
+                                    if (pendingNextWriter != null && cachedVideoFormat != null && cachedAudioFormat != null) {
+                                        try {
+                                            pendingNextWriter.setEncoderFrameRate(videoFrameRate);
+                                            pendingNextWriter.setTrackFormat(true, cachedVideoFormat);
+                                            pendingNextWriter.setTrackFormat(false, cachedAudioFormat);
+                                            splitOldWriter = writer;
+                                            activeSplitListener = pendingSplitListener;
+                                            splitCutoffPtsUs = info.presentationTimeUs;
+                                            writer = pendingNextWriter;
+                                            writerTimelineOffsetUs = 0L;
+                                            pendingNextWriter = null;
+                                            pendingSplitListener = null;
+                                            targetWriter = writer;
+                                            targetOffsetUs = 0L;
+                                        } catch (IOException e) {
+                                            pendingNextWriter = null;
+                                            pendingSplitListener = null;
+                                            throw new IllegalStateException(e);
+                                        }
+                                    }
+                                }
+                            }
                             videoBuffers++;
                             videoBytes += info.size;
                             recordSampleStats(true, info);
                             recordCodecLatency(info.presentationTimeUs);
-                            writeSample(true, videoCodec.getOutputBuffer(index), info);
+                            writeSample(targetWriter, targetOffsetUs, true, videoCodec.getOutputBuffer(index), info);
                         } else {
                             droppedVideoAfterStop++;
                         }
@@ -436,6 +499,7 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
             if (!stopping) reportError(e);
             else diagnostics.error("audio capture failed while stopping", e);
         } finally {
+            flushPendingSplitWriter();
             onWorkerExited();
         }
     }
@@ -596,14 +660,56 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
         audioBuffers++;
         audioBytes += info.size;
         recordSampleStats(false, info);
-        writeSample(false, source, info);
+        RoundVideoMp4Writer targetWriter = writer;
+        long targetOffsetUs = writerTimelineOffsetUs;
+        RoundVideoMp4Writer finished = null;
+        WriterSplitListener finishedListener = null;
+        synchronized (splitLock) {
+            if (splitOldWriter != null) {
+                if (info.presentationTimeUs < splitCutoffPtsUs) {
+                    targetWriter = splitOldWriter;
+                } else {
+                    finished = splitOldWriter;
+                    finishedListener = activeSplitListener;
+                    splitOldWriter = null;
+                    activeSplitListener = null;
+                    splitCutoffPtsUs = Long.MIN_VALUE;
+                }
+            }
+        }
+        writeSample(targetWriter, targetOffsetUs, false, source, info);
+        if (finished != null && finishedListener != null) {
+            finishedListener.onWriterRolledOver(finished, finished.getDurationMs());
+        }
+    }
+
+    private void flushPendingSplitWriter() {
+        RoundVideoMp4Writer finished = null;
+        WriterSplitListener finishedListener = null;
+        synchronized (splitLock) {
+            if (splitOldWriter != null) {
+                finished = splitOldWriter;
+                finishedListener = activeSplitListener;
+                splitOldWriter = null;
+                activeSplitListener = null;
+                splitCutoffPtsUs = Long.MIN_VALUE;
+            }
+            pendingNextWriter = null;
+            pendingSplitListener = null;
+        }
+        if (finished != null && finishedListener != null) {
+            finishedListener.onWriterRolledOver(finished, finished.getDurationMs());
+        }
     }
 
     private void setTrackFormat(boolean video, MediaFormat format) {
         try {
             if (video) {
+                cachedVideoFormat = format;
                 prependHeaderSize = getPrependedHeaderSize(format);
                 writer.setEncoderFrameRate(videoFrameRate);
+            } else {
+                cachedAudioFormat = format;
             }
             diagnostics.log((video ? "video" : "audio") + " output format: " + format);
             writer.setTrackFormat(video, format);
@@ -625,7 +731,13 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
         segmentRejectedListener.onError(error);
     }
 
-    private void writeSample(boolean video, ByteBuffer source, MediaCodec.BufferInfo sourceInfo) {
+    private void writeSample(
+            RoundVideoMp4Writer targetWriter,
+            long targetOffsetUs,
+            boolean video,
+            ByteBuffer source,
+            MediaCodec.BufferInfo sourceInfo
+    ) {
         if (source == null || segmentRejected) return;
         try {
             if (video
@@ -635,7 +747,7 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
                 sourceInfo.offset += prependHeaderSize;
                 sourceInfo.size -= prependHeaderSize;
             }
-            writer.writeSample(video, source, sourceInfo, timelineOffsetUs);
+            targetWriter.writeSample(video, source, sourceInfo, targetOffsetUs);
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }

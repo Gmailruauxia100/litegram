@@ -1006,6 +1006,9 @@ public class ConnectionsManager extends BaseController {
     public static void onLitegramNetworkChanged(boolean hasNetwork) {
         dnsCache.clear();
         DnsFactory.resetIpStrategy();
+        if (hasNetwork) {
+            org.telegram.utils.proxy.LocalTransports.onNetworkAvailable();
+        }
         for (ConnectionsManager manager : Instance) {
             if (manager != null && manager.getUserConfig().isClientActivated()) {
                 if (hasNetwork && !ApplicationLoader.mainInterfacePaused) {

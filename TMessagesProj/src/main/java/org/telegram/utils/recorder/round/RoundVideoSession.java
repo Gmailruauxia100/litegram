@@ -162,6 +162,9 @@ public final class RoundVideoSession {
         /** Called at most thirty times per second while recorded-video playback is active. */
         default void onPreviewProgress(long positionMs, long durationMs) {}
 
+        /** Called after a 60s segment rolled over seamlessly into the next segment. */
+        default void onSegmentCompleted(@NonNull Result result) {}
+
         /** Called after the final output generation has been completed. */
         default void onCompleted(@NonNull Result result) {}
 
@@ -218,6 +221,7 @@ public final class RoundVideoSession {
         private FrameRate frameRate;
         private int videoBitrate;
         private long maximumDurationMs = DEFAULT_MAXIMUM_DURATION_MS;
+        private boolean continuousSegmentsEnabled;
         private boolean compositionEnabled = true;
         private Listener listener;
         private OutputListener outputListener;
@@ -262,6 +266,12 @@ public final class RoundVideoSession {
         /** Sets the maximum retained recording duration. */
         public @NonNull Builder setMaximumDurationMs(long durationMs) {
             maximumDurationMs = durationMs;
+            return this;
+        }
+
+        /** Enables seamless rollover into x2, x3, ... segments when reaching max duration. */
+        public @NonNull Builder setContinuousSegmentsEnabled(boolean enabled) {
+            continuousSegmentsEnabled = enabled;
             return this;
         }
 
@@ -321,6 +331,7 @@ public final class RoundVideoSession {
         private final boolean cameraSwitching;
         private final boolean flashEnabled;
         private final float zoomProgress;
+        private final int segmentCount;
 
         private StateInfo(
                 State state,
@@ -332,7 +343,8 @@ public final class RoundVideoSession {
                 boolean previewPlaying,
                 boolean cameraSwitching,
                 boolean flashEnabled,
-                float zoomProgress
+                float zoomProgress,
+                int segmentCount
         ) {
             this.state = state;
             this.recordedDurationMs = recordedDurationMs;
@@ -344,6 +356,7 @@ public final class RoundVideoSession {
             this.cameraSwitching = cameraSwitching;
             this.flashEnabled = flashEnabled;
             this.zoomProgress = zoomProgress;
+            this.segmentCount = segmentCount;
         }
 
         /** Returns the high-level lifecycle state. */
@@ -375,6 +388,9 @@ public final class RoundVideoSession {
 
         /** Returns normalized zoom in the inclusive range from zero to one. */
         public float getZoomProgress() { return zoomProgress; }
+
+        /** Returns the 1-based round-video segment number (1, 2, 3, ...). */
+        public int getSegmentCount() { return segmentCount; }
 
         /** Returns whether recording can be paused now. */
         public boolean canPauseRecording() { return state == State.RECORDING; }
@@ -518,6 +534,9 @@ public final class RoundVideoSession {
     private final FrameRate requestedFrameRate;
     private final boolean compositionEnabled;
     private final long maximumDurationMs;
+    private final boolean continuousSegmentsEnabled;
+    private final java.util.ArrayList<OutputGeneration> allGenerations = new java.util.ArrayList<>();
+    private int segmentCount = 1;
 
     private State state = State.IDLE;
     private CameraFacing requestedFacing;
@@ -557,7 +576,12 @@ public final class RoundVideoSession {
     private ExoPlayer player;
 
     private final Runnable durationLimitRunnable = () -> {
-        if (state == State.RECORDING) pauseRecording();
+        if (state != State.RECORDING) return;
+        if (continuousSegmentsEnabled) {
+            rolloverToNextSegment();
+        } else {
+            pauseRecording();
+        }
     };
 
     private final Runnable previewProgressRunnable = new Runnable() {
@@ -589,6 +613,7 @@ public final class RoundVideoSession {
         requestedCameraResolution = builder.cameraResolution;
         requestedFrameRate = builder.frameRate;
         maximumDurationMs = builder.maximumDurationMs;
+        continuousSegmentsEnabled = builder.continuousSegmentsEnabled;
         compositionEnabled = builder.compositionEnabled;
         listener = builder.listener;
         outputListener = builder.outputListener;
@@ -1340,11 +1365,101 @@ public final class RoundVideoSession {
         createOutputGenerationOnFileThread(includeAudio);
     }
 
+    private void rolloverToNextSegment() {
+        requireMainThread();
+        if (state != State.RECORDING) return;
+        RoundVideoMp4Writer previousWriter = writer;
+        OutputGeneration previousGeneration = outputGeneration;
+        if (previousWriter == null || previousGeneration == null) {
+            pauseRecording();
+            return;
+        }
+        try {
+            createOutputGeneration(true);
+        } catch (IOException e) {
+            diagnostics.error("rollover output creation failed; pausing", e);
+            pauseRecording();
+            return;
+        }
+        RoundVideoMp4Writer nextWriter = writer;
+        OutputGeneration nextGeneration = outputGeneration;
+        boolean started = cameraController.rolloverSegment(
+                nextWriter,
+                (finishedWriter, durationMs) -> finalizeRolledWriter(finishedWriter, previousGeneration, durationMs)
+        );
+        if (!started) {
+            invalidateOutput(nextGeneration, OutputInvalidationReason.CANCELLED);
+            RoundVideoRemuxer.erase(nextWriter.getFile());
+            writer = previousWriter;
+            outputGeneration = previousGeneration;
+            pauseRecording();
+            return;
+        }
+        recordedDurationMs = 0L;
+        recordingStartedAtRealtimeMs = SystemClock.elapsedRealtime();
+        segmentCount++;
+        diagnostics.log("continuous segment rollover: segmentCount=" + segmentCount
+                + ", previousId=" + previousGeneration.id
+                + ", nextId=" + nextGeneration.id);
+        mainHandler.removeCallbacks(durationLimitRunnable);
+        mainHandler.postDelayed(durationLimitRunnable, maximumDurationMs);
+        notifyState();
+    }
+
+    private void finalizeRolledWriter(
+            @NonNull RoundVideoMp4Writer finishedWriter,
+            @NonNull OutputGeneration generation,
+            long estimatedDurationMs
+    ) {
+        fileExecutor.execute(() -> {
+            try {
+                if (cancelRequested || generation.invalidated) {
+                    try {
+                        finishedWriter.closeForReplacement();
+                    } catch (IOException ignore) {
+                    }
+                    RoundVideoRemuxer.erase(finishedWriter.getFile());
+                    return;
+                }
+                finishedWriter.finish();
+                long durationMs = Math.max(estimatedDurationMs, finishedWriter.getDurationMs());
+                outputExecutor.execute(() -> {
+                    synchronized (outputLock) {
+                        if (cancelRequested || generation.invalidated || generation.completed) return;
+                        generation.completed = true;
+                    }
+                    outputListener.onOutputCompleted(
+                            generation.id,
+                            finishedWriter.getFile(),
+                            finishedWriter.getFile().length(),
+                            durationMs,
+                            true
+                    );
+                    mainHandler.post(() -> {
+                        if (state == State.RELEASED || state == State.ERROR) return;
+                        listener.onSegmentCompleted(new Result(
+                                generation.id,
+                                finishedWriter.getFile(),
+                                durationMs,
+                                true,
+                                activeFrameRate == null ? FrameRate.FPS_30 : activeFrameRate
+                        ));
+                    });
+                });
+            } catch (Exception e) {
+                diagnostics.error("rolled segment finalization failed", e);
+                invalidateOutput(generation, OutputInvalidationReason.ERROR);
+                RoundVideoRemuxer.erase(finishedWriter.getFile());
+            }
+        });
+    }
+
     private void createOutputGenerationOnFileThread(boolean includeAudio) throws IOException {
         synchronized (outputLock) {
             ensureNotCancelled();
             File file = createTemporaryFile("round_video_");
             OutputGeneration generation = new OutputGeneration(nextOutputId++, file);
+            allGenerations.add(generation);
             outputGeneration = generation;
             writer = new RoundVideoMp4Writer(
                     file,
@@ -1421,7 +1536,8 @@ public final class RoundVideoSession {
                 previewPlaying,
                 cameraSwitching,
                 flashEnabled,
-                zoomProgress
+                zoomProgress,
+                segmentCount
         );
     }
 
@@ -1512,6 +1628,14 @@ public final class RoundVideoSession {
                 RoundVideoRemuxer.erase(currentWriter.getFile());
             }
             if (currentPreview != null) RoundVideoRemuxer.erase(currentPreview);
+            java.util.ArrayList<OutputGeneration> copy;
+            synchronized (outputLock) {
+                copy = new java.util.ArrayList<>(allGenerations);
+                allGenerations.clear();
+            }
+            for (OutputGeneration gen : copy) {
+                RoundVideoRemuxer.erase(gen.file);
+            }
         });
     }
 
@@ -1555,15 +1679,17 @@ public final class RoundVideoSession {
             OutputGeneration generation = outputGeneration;
             if (generation != null && generation.completed && !includeCompleted) return false;
             cancelRequested = true;
-            if (generation != null && !generation.invalidated) {
-                generation.invalidated = true;
-                diagnostics.log("output generation invalidated: id=" + generation.id
-                        + ", reason=" + reason
-                        + ", availableSize=" + generation.availableSize);
-                outputExecutor.execute(() -> outputListener.onOutputInvalidated(
-                        generation.id,
-                        reason
-                ));
+            for (OutputGeneration gen : allGenerations) {
+                if (!gen.invalidated && (!gen.completed || includeCompleted)) {
+                    gen.invalidated = true;
+                    diagnostics.log("output generation invalidated: id=" + gen.id
+                            + ", reason=" + reason
+                            + ", availableSize=" + gen.availableSize);
+                    outputExecutor.execute(() -> outputListener.onOutputInvalidated(
+                            gen.id,
+                            reason
+                    ));
+                }
             }
             return true;
         }

@@ -29,17 +29,18 @@ import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalRecyclerView;
 import org.telegram.ui.ProxyListActivity;
+import org.telegram.ui.WsProxySettingsDialog;
 import org.telegram.ui.XrayImportDialog;
 
 import java.util.ArrayList;
 
 public class LitegramSettingsActivity extends BaseFragment {
-    private static final int TRAFFIC = 1, XRAY = 2, PROXY = 3, NOTIFICATIONS = 4;
+    private static final int TRAFFIC = 1, XRAY = 2, WS_PROXY = 19, PROXY = 3, NOTIFICATIONS = 4;
     private static final int APPEARANCE = 5, PREVIEW = 7, HIDE_PRIVATE = 8, HIDE_GROUP = 9, HIDE_CHANNEL = 10;
 
     private static final int QUANTA = 11, BANNER_ACTION = 12, BANNER_LABEL = 13, CONFIRM_JOIN = 14;
     private static final int HIDE_BOT_OPEN = 15, TYPING_STICKER = 16, HIDE_BIRTHDAYS = 17;
-    private static final int SOUND_CHOICE = 18, PICK_AUDIO = 7193;
+    private static final int SOUND_CHOICE = 18, INFINITE_ROUND = 20, PICK_AUDIO = 7193;
     private static final String ACTION_KEY = "litegram_banner_action";
     private static final String LABEL_KEY = "litegram_banner_open_label";
 
@@ -87,6 +88,10 @@ public class LitegramSettingsActivity extends BaseFragment {
 
     public static boolean hideBirthdayAlerts() {
         return preferences().getBoolean("litegram_hide_birthdays", false);
+    }
+
+    public static boolean infiniteRoundVideos() {
+        return preferences().getBoolean("litegram_infinite_round_videos", true);
     }
 
     static BannerAction bannerAction() {
@@ -206,10 +211,13 @@ public class LitegramSettingsActivity extends BaseFragment {
         adapter.whiteSectionStart();
         items.add(UItem.asButton(TRAFFIC, R.drawable.msg_stats, getString(R.string.LitegramTrafficTitle)));
         items.add(UItem.asButton(XRAY, getString(R.string.LgXraySettings)));
+        items.add(UItem.asButton(WS_PROXY, getString(R.string.LgWsProxySettings)));
         items.add(UItem.asButton(PROXY, getString(R.string.ProxySettings)));
         adapter.whiteSectionEnd();
         items.add(UItem.asHeader(getString(R.string.OpenExteraChats)));
         adapter.whiteSectionStart();
+        items.add(UItem.asCheck(INFINITE_ROUND, getString(R.string.LgInfiniteRoundVideos))
+                .setChecked(infiniteRoundVideos()));
         items.add(UItem.asButton(NOTIFICATIONS, getString(R.string.LgInAppBanners)));
         items.add(UItem.asButton(QUANTA, R.drawable.msg_plugins, getString(R.string.LgQuanta)));
         adapter.whiteSectionEnd();
@@ -304,7 +312,12 @@ public class LitegramSettingsActivity extends BaseFragment {
         switch (item.id) {
             case TRAFFIC -> presentFragment(new LitegramTrafficActivity());
             case XRAY -> XrayImportDialog.showFor(this);
+            case WS_PROXY -> WsProxySettingsDialog.showFor(this);
             case PROXY -> presentFragment(new ProxyListActivity());
+            case INFINITE_ROUND -> {
+                preferences().edit().putBoolean("litegram_infinite_round_videos", !infiniteRoundVideos()).apply();
+                list.adapter.update(true);
+            }
             case NOTIFICATIONS -> presentFragment(new LitegramSettingsActivity(Page.NOTIFICATIONS));
             case QUANTA -> presentFragment(new LitegramSettingsActivity(Page.QUANTA));
             case CONFIRM_JOIN -> {

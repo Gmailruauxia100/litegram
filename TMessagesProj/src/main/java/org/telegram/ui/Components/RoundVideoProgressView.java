@@ -21,10 +21,12 @@ public final class RoundVideoProgressView extends FrameLayout {
         }
     };
     private final RectF arcBounds = new RectF();
+    private final RoundVideoMultiplierBadge multiplierBadge = new RoundVideoMultiplierBadge();
     private final float strokeWidth;
     private final float ringInset;
 
     private float progress;
+    private int segmentCount = 1;
 
     /** Creates a round-video progress view matching the legacy camera ring. */
     public RoundVideoProgressView(Context context) {
@@ -34,6 +36,8 @@ public final class RoundVideoProgressView extends FrameLayout {
         configureStroke(backgroundPaint, 0.20f);
         configureStroke(progressPaint, 1f);
         setWillNotDraw(false);
+        setClipChildren(false);
+        setClipToPadding(false);
     }
 
     /** Returns the paint controlling the whole ring opacity. */
@@ -49,6 +53,14 @@ public final class RoundVideoProgressView extends FrameLayout {
         invalidate();
     }
 
+    /** Sets the active round-video segment number (1 = single, 2+ = x2, x3, ...). */
+    public void setSegmentCount(int segmentCount) {
+        int value = Math.max(1, segmentCount);
+        if (this.segmentCount == value) return;
+        this.segmentCount = value;
+        invalidate();
+    }
+
     @Override
     protected void dispatchDraw(Canvas canvas) {
         super.dispatchDraw(canvas);
@@ -60,6 +72,7 @@ public final class RoundVideoProgressView extends FrameLayout {
         );
         canvas.drawOval(arcBounds, backgroundPaint);
         canvas.drawArc(arcBounds, -90f, progress * 360f, false, progressPaint);
+        multiplierBadge.draw(canvas, arcBounds, segmentCount, progressPaint.getAlpha());
     }
 
     private static void configureStroke(Paint paint, float alpha) {

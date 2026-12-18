@@ -657,6 +657,7 @@ public class ChatActivity extends BaseFragment implements
     private FrameLayout emptyViewContainer;
     private LinearLayout emptyViewContent;
     private ChatGreetingsView greetingsViewContainer;
+    private app.exteraless.appearance.MaterialNewChatCardView newChatCardView;
     private ChatActionCell greetingsInfo;
     private QuickRepliesEmptyView quickRepliesEmptyView;
     private BusinessLinksEmptyView businessLinksEmptyView;
@@ -26736,6 +26737,13 @@ public class ChatActivity extends BaseFragment implements
                     greetingsViewContainer.setPreview(userInfo.business_intro.title, userInfo.business_intro.description);
                     greetingsViewContainer.setSticker(userInfo.business_intro.sticker);
                 }
+                if (newChatCardView != null && userInfo != null) {
+                    if (userInfo.contact_require_premium || userInfo.send_paid_messages_stars > 0 || userInfo.business_intro != null) {
+                        createEmptyView(true);
+                    } else {
+                        newChatCardView.setUser(currentUser, userInfo);
+                    }
+                }
                 updateGreetInfo();
                 if (profileChannelMessageFetcher == null) {
                     profileChannelMessageFetcher = new ProfileChannelCell.ChannelMessageFetcher(currentAccount);
@@ -26756,6 +26764,9 @@ public class ChatActivity extends BaseFragment implements
                 }
                 if (bigEmptyView != null) {
                     bigEmptyView.invalidate();
+                }
+                if (newChatCardView != null) {
+                    newChatCardView.updateColors();
                 }
                 if (floatingDateView != null) {
                     floatingDateView.invalidate();
@@ -35933,6 +35944,8 @@ public class ChatActivity extends BaseFragment implements
         } else {
             emptyViewContainer.removeAllViews();
         }
+        newChatCardView = null;
+        greetingsViewContainer = null;
         emptyViewContainer.setTranslationX(getSideMenuWidth() / 2f);
 
         if (chatAdapter.isFiltered) {
@@ -36004,29 +36017,37 @@ public class ChatActivity extends BaseFragment implements
                     emptyMessage = LocaleController.getString(R.string.NoMessages);
                 }
                 if (emptyMessage == null) {
-                    greetingsViewContainer = new ChatGreetingsView(getContext(), currentUser, currentAccount, preloadedGreetingsSticker, themeDelegate) {
-                        @Override
-                        protected void onLayout(boolean changed, int l, int t, int r, int b) {
-                            super.onLayout(changed, l, t, r, b);
-                            setVisiblePart(getY() + emptyViewContent.getY(), getServiceHeight(this));
+                    if (usesMaterialYouComposer()
+                            && currentUser != null
+                            && (userInfo == null || (!userInfo.contact_require_premium && userInfo.send_paid_messages_stars <= 0 && userInfo.business_intro == null))) {
+                        newChatCardView = new app.exteraless.appearance.MaterialNewChatCardView(getContext(), themeDelegate);
+                        newChatCardView.setUser(currentUser, userInfo);
+                        emptyViewContainer.addView(newChatCardView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+                    } else {
+                        greetingsViewContainer = new ChatGreetingsView(getContext(), currentUser, currentAccount, preloadedGreetingsSticker, themeDelegate) {
+                            @Override
+                            protected void onLayout(boolean changed, int l, int t, int r, int b) {
+                                super.onLayout(changed, l, t, r, b);
+                                setVisiblePart(getY() + emptyViewContent.getY(), getServiceHeight(this));
+                            }
+                        };
+                        updateGreetingLock();
+                        greetingsViewContainer.setListener((sticker) -> {
+                            animatingDocuments.put(sticker, 0);
+                            SendMessagesHelper.getInstance(currentAccount).sendSticker(sticker, null, dialog_id, null, null, null, replyingQuote, null, true, 0, 0, false, null, getMessageChatSendParams(), 0, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+                        });
+//                        greetingsViewContainer.setBackground(Theme.createServiceDrawable(AndroidUtilities.dp(16), greetingsViewContainer, contentView, getThemedPaint(Theme.key_paint_chatActionBackground)));
+                        if (userInfo != null && userInfo.business_intro != null) {
+                            greetingsViewContainer.setPreview(userInfo.business_intro.title, userInfo.business_intro.description);
+                            greetingsViewContainer.setSticker(userInfo.business_intro.sticker);
                         }
-                    };
-                    updateGreetingLock();
-                    greetingsViewContainer.setListener((sticker) -> {
-                        animatingDocuments.put(sticker, 0);
-                        SendMessagesHelper.getInstance(currentAccount).sendSticker(sticker, null, dialog_id, null, null, null, replyingQuote, null, true, 0, 0, false, null, getMessageChatSendParams(), 0, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
-                    });
-//                    greetingsViewContainer.setBackground(Theme.createServiceDrawable(AndroidUtilities.dp(16), greetingsViewContainer, contentView, getThemedPaint(Theme.key_paint_chatActionBackground)));
-                    if (userInfo != null && userInfo.business_intro != null) {
-                        greetingsViewContainer.setPreview(userInfo.business_intro.title, userInfo.business_intro.description);
-                        greetingsViewContainer.setSticker(userInfo.business_intro.sticker);
+                        emptyViewContent = new LinearLayout(getContext());
+                        emptyViewContent.setOrientation(LinearLayout.VERTICAL);
+                        emptyViewContent.setGravity(Gravity.CENTER);
+                        emptyViewContent.addView(greetingsViewContainer, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+                        emptyViewContainer.addView(emptyViewContent, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+                        updateGreetInfo();
                     }
-                    emptyViewContent = new LinearLayout(getContext());
-                    emptyViewContent.setOrientation(LinearLayout.VERTICAL);
-                    emptyViewContent.setGravity(Gravity.CENTER);
-                    emptyViewContent.addView(greetingsViewContainer, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
-                    emptyViewContainer.addView(emptyViewContent, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
-                    updateGreetInfo();
                 } else {
                     emptyView = new TextView(getContext());
                     emptyView.setText(emptyMessage);

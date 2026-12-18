@@ -32,15 +32,15 @@ class _WsPool:
     async def get(self, dc: int, is_media: bool, *, is_test_dc: bool = False
                   ) -> Optional[RawWebSocket]:
         target_ip = proxy_config.dc_redirects.get(dc)
+        domains = ws_domains(dc, is_media)
+        connect_host = target_ip or domains[0]
+        path = WS_PATH_TEST if is_test_dc else WS_PATH
         if proxy_config.pool_size == 0:
             # Android opens one socket on demand, even on the first cold start.
-            domains = ws_domains(dc, is_media)
-            return await self._connect_one(target_ip or domains[0], domains,
-                                           WS_PATH_TEST if is_test_dc else WS_PATH)
-        if not target_ip or proxy_config.pool_size < 0:
+            return await self._connect_one(connect_host, domains, path)
+        if proxy_config.pool_size < 0:
             return None
         key = (dc, is_media, is_test_dc)
-        domains = ws_domains(dc, is_media)
         now = time.monotonic()
 
         bucket = self._idle.get(key)
@@ -56,11 +56,14 @@ class _WsPool:
             stats.pool_hits += 1
             log.debug("WS pool hit DC%d%s%s (age=%.1fs, left=%d)",
                       dc, 't' if is_test_dc else '', 'm' if is_media else '', age, len(bucket))
-            self._schedule_refill(key, target_ip, domains)
+            self._schedule_refill(key, connect_host, domains)
             return ws
 
         stats.pool_misses += 1
-        self._schedule_refill(key, target_ip, domains)
+        in_backoff = now < self._refill_after.get(key, 0)
+        self._schedule_refill(key, connect_host, domains)
+        if not in_backoff:
+            return await self._connect_one(connect_host, domains, path)
         return None
 
     def _is_stale(self, ws, created, now):
@@ -211,6 +214,14 @@ class _WsPool:
                 key = (dc, is_media, proxy_config.force_test_dc)
                 self._schedule_refill(key, target_ip, domains)
         log.info("WS pool warmup started for %d DC(s)", len(proxy_config.dc_redirects))
+
+    def clear_backoff(self):
+        self._refill_failures.clear()
+        self._refill_after.clear()
+        for bucket in self._idle.values():
+            while bucket:
+                ws, _ = bucket.popleft()
+                asyncio.create_task(self._quiet_close(ws))
 
     def reset(self):
         loop = asyncio.get_running_loop()
@@ -478,6 +489,15 @@ class _CfWorkerPool:
             self._schedule_refill(dc, fallback_dst, worker_domains)
 
         log.info("CF worker pool warmup started for %d DC(s)", len(cf_fallbacks))
+
+    def clear_backoff(self):
+        self._refill_failures.clear()
+        self._refill_after.clear()
+        self._exhausted_until.clear()
+        for bucket in self._idle.values():
+            while bucket:
+                ws, _, _ = bucket.popleft()
+                asyncio.create_task(self._quiet_close(ws))
 
     def reset(self):
         loop = asyncio.get_running_loop()

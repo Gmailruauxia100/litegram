@@ -3,13 +3,15 @@ package org.telegram.ui;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
-import android.text.InputType;
-import android.widget.EditText;
-import android.widget.Toast;
-import android.widget.LinearLayout;
-import android.view.View;
-import android.text.TextWatcher;
 import android.text.Editable;
+import android.text.InputType;
+import android.text.TextUtils;
+import android.text.TextWatcher;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.Toast;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
@@ -19,25 +21,26 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.utils.proxy.LocalTransports;
+
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 public final class XrayImportDialog {
     private final BaseFragment fragment;
-    private final Consumer<String> activate;
+    private final BiConsumer<String, String> activate;
     private final SharedPreferences sources;
 
-    XrayImportDialog(BaseFragment fragment, Consumer<String> activate) {
+    XrayImportDialog(BaseFragment fragment, BiConsumer<String, String> activate) {
         this.fragment = fragment;
         this.activate = activate;
         sources = fragment.getParentActivity().getSharedPreferences("litegram_xray_subscriptions", Context.MODE_PRIVATE);
     }
 
     public static void showFor(BaseFragment fragment) {
-        new XrayImportDialog(fragment, config -> {
+        new XrayImportDialog(fragment, (config, label) -> {
             try {
-                LocalTransports.activate(LocalTransports.XRAY, config);
+                LocalTransports.activate(LocalTransports.XRAY, config, label);
                 Toast.makeText(fragment.getParentActivity(), text(R.string.LgXraySelected), Toast.LENGTH_SHORT).show();
             } catch (Exception e) {
                 Toast.makeText(fragment.getParentActivity(), text(R.string.LiteLocalTransportFailed), Toast.LENGTH_LONG).show();
@@ -49,24 +52,105 @@ public final class XrayImportDialog {
         ArrayList<String> urls = new ArrayList<>(sources.getAll().keySet());
         Collections.sort(urls);
         ArrayList<String> labels = new ArrayList<>();
+        ArrayList<Runnable> actions = new ArrayList<>();
+
         labels.add(text(R.string.LgImportXray));
-        boolean current = !LocalTransports.outbound().isEmpty();
-        if (current) labels.add(text(R.string.LgCurrentXray));
+        actions.add(() -> edit(""));
+
+        String currentOutbound = LocalTransports.outbound();
+        boolean current = !currentOutbound.isEmpty();
+        if (current) {
+            labels.add(text(R.string.LgCurrentXray));
+            actions.add(() -> edit(currentOutbound));
+
+            labels.add(text(R.string.LgXrayOutbounds));
+            actions.add(() -> showOutbounds(currentOutbound));
+        }
+
+        labels.add(text(R.string.LgXraySniffing) + " · " + sniffingLabel(LocalTransports.getXraySniffingMode()));
+        actions.add(this::chooseSniffingMode);
+
+        labels.add(text(R.string.LgXrayLogs));
+        actions.add(this::showLogs);
+
         org.telegram.messenger.SharedConfig.loadProxyList();
         org.telegram.messenger.SharedConfig.ProxyInfo active = org.telegram.messenger.SharedConfig.currentProxy;
         boolean xrayEnabled = org.telegram.messenger.SharedConfig.isProxyEnabled() && active != null
                 && LocalTransports.XRAY.equals(LocalTransports.kind(active.settings));
-        if (xrayEnabled) labels.add(text(R.string.LgXrayDisconnect));
-        int subscriptionOffset = labels.size();
-        for (int i = 0; i < urls.size(); i++) {
-            labels.add(text(R.string.LgSubscription) + " " + (i + 1) + " · " + Uri.parse(urls.get(i)).getHost());
+        if (xrayEnabled) {
+            labels.add(text(R.string.LgXrayDisconnect));
+            actions.add(() -> org.telegram.messenger.SharedConfig.setProxyEnable(false));
         }
-        menu("Xray", labels.toArray(new String[0]), index -> {
-            if (index == 0) edit("");
-            else if (current && index == 1) edit(LocalTransports.outbound());
-            else if (xrayEnabled && index == subscriptionOffset - 1) org.telegram.messenger.SharedConfig.setProxyEnable(false);
-            else subscription(urls.get(index - subscriptionOffset));
-        });
+
+        for (int i = 0; i < urls.size(); i++) {
+            final String url = urls.get(i);
+            labels.add(text(R.string.LgSubscription) + " " + (i + 1) + " · " + Uri.parse(url).getHost());
+            actions.add(() -> subscription(url));
+        }
+
+        String title = "Xray";
+        String activeLabel = LocalTransports.outboundLabel();
+        if (current && !TextUtils.isEmpty(activeLabel)) {
+            title = "Xray · " + activeLabel;
+        }
+        menu(title, labels.toArray(new String[0]), index -> actions.get(index).run());
+    }
+
+    private void showOutbounds(String configJson) {
+        try {
+            JSONObject parsed = LocalTransports.parseConfig(configJson);
+            JSONArray outbounds = parsed.optJSONArray("outbounds");
+            if (outbounds == null || outbounds.length() == 0) return;
+            JSONObject routing = parsed.optJSONObject("routing");
+            JSONArray rules = routing != null ? routing.optJSONArray("rules") : null;
+            int rulesCount = rules != null ? rules.length() : 0;
+
+            String[] items = new String[outbounds.length()];
+            for (int i = 0; i < outbounds.length(); i++) {
+                JSONObject ob = outbounds.optJSONObject(i);
+                String proto = ob != null ? ob.optString("protocol", "?") : "?";
+                String tag = ob != null ? ob.optString("tag", "") : "";
+                String name = tag.isEmpty() ? proto : tag + " (" + proto + ")";
+                if (i == 0) {
+                    name += " · " + text(R.string.LgXrayDefaultOutbound);
+                }
+                items[i] = (i + 1) + ". " + name;
+            }
+            String title = text(R.string.LgXrayOutbounds) + " (" + outbounds.length() + ", rules: " + rulesCount + ")";
+            menu(title, items, index -> {
+                if (index > 0 && LocalTransports.promoteOutbound(index)) {
+                    Toast.makeText(fragment.getParentActivity(), text(R.string.LgXraySelected), Toast.LENGTH_SHORT).show();
+                }
+            });
+        } catch (Exception e) {
+            Toast.makeText(fragment.getParentActivity(), text(R.string.LiteXrayInvalid), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void chooseSniffingMode() {
+        String[] options = new String[]{
+                text(R.string.LgXraySniffingAuto),
+                text(R.string.LgXraySniffingAlways),
+                text(R.string.LgXraySniffingOff)
+        };
+        menu(text(R.string.LgXraySniffing), options, LocalTransports::setXraySniffingMode);
+    }
+
+    private static String sniffingLabel(int mode) {
+        return switch (mode) {
+            case LocalTransports.SNIFFING_ALWAYS -> text(R.string.LgXraySniffingAlways);
+            case LocalTransports.SNIFFING_OFF -> text(R.string.LgXraySniffingOff);
+            default -> text(R.string.LgXraySniffingAuto);
+        };
+    }
+
+    private void showLogs() {
+        String log = LocalTransports.getLastXrayLog();
+        fragment.showDialog(new AlertDialog.Builder(fragment.getParentActivity())
+                .setTitle(text(R.string.LgXrayLogs))
+                .setMessage(TextUtils.isEmpty(log) ? text(R.string.LgXrayNoLogs) : log)
+                .setPositiveButton(text(R.string.OK), null)
+                .create());
     }
 
     private void subscription(String url) {
@@ -181,7 +265,9 @@ public final class XrayImportDialog {
         String title = text(R.string.LgChooseServer);
         if (skipped > 0) title += " · " + LocaleController.formatString(R.string.LgSkippedServers, skipped);
         menu(title, names, index -> {
-            JSONObject config = configs.optJSONObject(index).optJSONObject("config");
+            JSONObject entry = configs.optJSONObject(index);
+            JSONObject config = entry != null ? entry.optJSONObject("config") : null;
+            String label = entry != null ? entry.optString("label", "") : "";
             if (config == null) return;
             AlertDialog progress = new AlertDialog.Builder(fragment.getParentActivity())
                     .setMessage(text(R.string.LgCheckingConfig)).setNegativeButton(text(R.string.Cancel), null).create();
@@ -198,14 +284,14 @@ public final class XrayImportDialog {
                 AndroidUtilities.runOnUIThread(() -> {
                     if (fragment.isFinished || !progress.isShowing()) return;
                     progress.dismiss();
-                    if (ok) activate.accept(config.toString());
+                    if (ok) activate.accept(config.toString(), label);
                     else Toast.makeText(fragment.getParentActivity(), text(R.string.LiteXrayInvalid), Toast.LENGTH_LONG).show();
                 });
             }, "LitegramXrayCheck").start();
         });
     }
 
-    private void menu(String title, String[] items, Consumer<Integer> click) {
+    private void menu(String title, String[] items, java.util.function.Consumer<Integer> click) {
         fragment.showDialog(new AlertDialog.Builder(fragment.getParentActivity()).setTitle(title)
                 .setItems(items, (d, index) -> click.accept(index)).create());
     }

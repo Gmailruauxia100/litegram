@@ -89,12 +89,15 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     public BlurredBackgroundDrawable blurredBackgroundDrawable;
     private BlurredBackgroundDrawable underKeyboardBackgroundDrawable;
     private Paint materialYouInputPaint;
+    private Paint materialYouPanelPaint;
     private Theme.ResourcesProvider materialYouResourcesProvider;
 
     public void setMaterialYouInputBackground(Theme.ResourcesProvider resourcesProvider) {
         materialYouResourcesProvider = resourcesProvider;
         materialYouInputPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         materialYouInputPaint.setColor(MaterialYouColors.chatInputContainer(resourcesProvider));
+        materialYouPanelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        materialYouPanelPaint.setColor(MaterialYouColors.chatInputPanel(resourcesProvider));
         invalidate();
     }
 
@@ -117,6 +120,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     public void updateColors() {
         if (materialYouInputPaint != null) {
             materialYouInputPaint.setColor(MaterialYouColors.chatInputContainer(materialYouResourcesProvider));
+        }
+        if (materialYouPanelPaint != null) {
+            materialYouPanelPaint.setColor(MaterialYouColors.chatInputPanel(materialYouResourcesProvider));
         }
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
@@ -302,8 +308,15 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         blurredBackgroundDrawable.setBounds(tmpRect);
         if (drawInputBackground) {
             if (materialYouInputPaint != null) {
-                materialYouInputPaint.setAlpha(blurredBackgroundDrawable.getAlpha());
-                canvas.drawPath(blurredBackgroundDrawable.getPath(), materialYouInputPaint);
+                int alpha = blurredBackgroundDrawable.getAlpha();
+                if (materialYouPanelPaint != null && inputBubbleOffsetLeft == 0 && inputBubbleOffsetRight == 0) {
+                    materialYouPanelPaint.setAlpha(alpha);
+                    float panelTop = blurTop + dp(7) - dp(8) + (int) bubbleInputTranlationY;
+                    canvas.drawRect(0, panelTop, getMeasuredWidth(), getMeasuredHeight(), materialYouPanelPaint);
+                } else {
+                    materialYouInputPaint.setAlpha(alpha);
+                    canvas.drawPath(blurredBackgroundDrawable.getPath(), materialYouInputPaint);
+                }
             } else {
                 blurredBackgroundDrawable.draw(canvas);
             }

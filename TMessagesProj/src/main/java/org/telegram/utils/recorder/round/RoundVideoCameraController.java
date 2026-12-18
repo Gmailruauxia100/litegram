@@ -373,6 +373,21 @@ final class RoundVideoCameraController {
         return true;
     }
 
+    boolean rolloverSegment(
+            @NonNull RoundVideoMp4Writer nextWriter,
+            @NonNull RoundVideoCodecRecorder.WriterSplitListener listener
+    ) {
+        Handler handler = cameraHandler;
+        if (!active || stopping || handler == null) return false;
+        handler.post(() -> {
+            if (!active || stopping || recorder == null || !recorder.isStarted()) return;
+            this.writer = nextWriter;
+            this.timelineOffsetUs = 0L;
+            recorder.requestWriterSplit(nextWriter, listener);
+        });
+        return true;
+    }
+
     boolean stopSegment() {
         Handler handler = cameraHandler;
         if (!active || stopping || handler == null) return false;

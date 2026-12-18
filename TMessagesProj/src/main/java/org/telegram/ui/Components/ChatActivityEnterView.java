@@ -122,6 +122,7 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 import org.telegram.ui.recyclerview.ChatListItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
+import app.exteraless.appearance.MaterialYouColors;
 import app.exteraless.chats.LinkedCustomEmoji;
 import app.exteraless.components.ChatActivityEnterViewStaticIconView;
 
@@ -3882,6 +3883,22 @@ public class ChatActivityEnterView extends FrameLayout implements
         addView(textFieldContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.BOTTOM, 0, 1, 0, 0));
 
         FrameLayout frameLayout = messageEditTextContainer = new FrameLayout(context) {
+            private final Paint googlePillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final RectF googlePillRect = new RectF();
+
+            @Override
+            protected void dispatchDraw(@NonNull Canvas canvas) {
+                if (parentFragment != null && parentFragment.usesMaterialYouComposer()) {
+                    googlePillPaint.setColor(MaterialYouColors.chatInputContainer(resourcesProvider));
+                    float left = emojiButton != null && emojiButton.getVisibility() == VISIBLE && emojiButtonAlpha > 0.05f
+                            ? dp(46) : dp(8);
+                    googlePillRect.set(left, 0, getWidth() - dp(2), getHeight());
+                    float r = dp(22);
+                    canvas.drawRoundRect(googlePillRect, r, r, googlePillPaint);
+                }
+                super.dispatchDraw(canvas);
+            }
+
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec);
@@ -8963,7 +8980,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         ThemeBind.hintTextColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
         ThemeBind.cursorColor(messageEditText, Theme.key_chat_messagePanelCursor, resourcesProvider);
         ThemeBind.editHandlesColor(messageEditText, Theme.key_chat_TextSelectionCursor, resourcesProvider);
-        messageEditTextContainer.addView(messageEditText, 1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 52, 0, isChat ? 50 : 2, 1.5f));
+        int textLeftMargin = (parentFragment != null && parentFragment.usesMaterialYouComposer()) ? 58 : 52;
+        messageEditTextContainer.addView(messageEditText, 1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, textLeftMargin, 0, isChat ? 50 : 2, 1.5f));
 
         richDraftPreview = new RichMessageLayout.PreviewView(getContext(), currentAccount, resourcesProvider);
         richDraftPreview.setAllowActions(false);
@@ -20113,7 +20131,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             long time = t / 1000;
             int ms = (int) (t % 1000L) / 10;
 
-            if (isInVideoMode()) {
+            if (isInVideoMode() && !app.exteraless.settings.LitegramSettingsActivity.infiniteRoundVideos()) {
                 if (t >= 59500 && !stoppedInternal) {
                     startedDraggingX = -1;
                     delegate.needStartRecordVideo(3, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
@@ -20718,6 +20736,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             return materialYouStyle && starsPrice == 0 && !isInactive();
         }
 
+        private boolean drawsGoogleIconOnly() {
+            return usesMaterialYouSendStyle() && !isOpen() && !locked && loadingShown <= 0f;
+        }
+
         public SendButton(Context context, int resId, Theme.ResourcesProvider resourcesProvider, boolean isNewDesignSendButton) {
             super(context);
 
@@ -20974,7 +20996,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (left > 0) postInvalidateDelayed(left + 16);
             }
             if (aiFxOn) aiFx.drawGlow(canvas, backgroundRect, backgroundPaint.getColor());
-            if (isNewDesignSendButton) {
+            if (isNewDesignSendButton && !drawsGoogleIconOnly()) {
                 canvas.drawRoundRect(backgroundRect, dp(RADIUS), dp(RADIUS), backgroundPaint);
             }
             if (aiFxOn) aiFx.drawUnder(canvas, backgroundRect, backgroundPaint.getColor());
@@ -21255,10 +21277,15 @@ public class ChatActivityEnterView extends FrameLayout implements
             int fill = sendColor;
             int color = isNewDesignSendButton ? Color.WHITE : sendColor;
             if (usesMaterialYouSendStyle()) {
-                fill = ColorUtils.setAlphaComponent(sendColor, 255);
-                color = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_messagePanelText, resourcesProvider), 255);
-                if (ColorUtils.calculateContrast(color, fill) < 4.5) {
-                    color = ColorUtils.calculateLuminance(fill) > 0.179 ? Color.BLACK : Color.WHITE;
+                if (drawsGoogleIconOnly()) {
+                    fill = 0;
+                    color = ColorUtils.setAlphaComponent(sendColor, 255);
+                } else {
+                    fill = ColorUtils.setAlphaComponent(sendColor, 255);
+                    color = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_messagePanelText, resourcesProvider), 255);
+                    if (ColorUtils.calculateContrast(color, fill) < 4.5) {
+                        color = ColorUtils.calculateLuminance(fill) > 0.179 ? Color.BLACK : Color.WHITE;
+                    }
                 }
             }
             int c = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);

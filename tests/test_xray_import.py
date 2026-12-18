@@ -35,3 +35,24 @@ def test_full_json_with_multiple_outbounds_is_one_profile():
 def test_empty_or_unsupported_subscription_rejected():
     with pytest.raises(ValueError):
         importer.parse("unknown://node")
+
+
+def test_jsonc_multi_outbound_and_splithttp():
+    jsonc = """
+    // config with comments and trailing commas
+    {
+      "outbounds": [
+        {"tag": "proxy-a", "protocol": "vless"},
+        {"tag": "direct", "protocol": "freedom"},
+      ],
+      "routing": {"rules": [{"type": "field", "outboundTag": "direct"}]},
+    }
+    """
+    parsed = json.loads(importer.parse(jsonc))
+    assert parsed["nodes"][0]["label"] == "proxy-a"
+    assert len(parsed["nodes"][0]["config"]["outbounds"]) == 2
+
+    split = json.loads(importer.parse("vless://id@example.com:443?type=splithttp&security=tls&insecure=1#Split"))
+    stream = split["nodes"][0]["config"]["streamSettings"]
+    assert stream["network"] == "xhttp"
+    assert stream["tlsSettings"]["allowInsecure"] is True

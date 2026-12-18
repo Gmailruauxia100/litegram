@@ -188,6 +188,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             checkImageView.setOnClickListener(v -> {
                 String kind = LocalTransports.kind(currentInfo.settings);
                 if (LocalTransports.XRAY.equals(kind)) showXrayEditor();
+                else if (LocalTransports.WS.equals(kind)) WsProxySettingsDialog.showFor(ProxyListActivity.this);
                 else if (kind.isEmpty()) presentFragment(new ProxySettingsActivity(currentInfo));
             });
 
@@ -208,7 +209,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         public void setProxy(SharedConfig.ProxyInfo proxyInfo) {
             textView.setText(app.exteraless.proxy.ProxyController.getInstance().getDisplayName(proxyInfo));
             currentInfo = proxyInfo;
-            checkImageView.setVisibility(LocalTransports.WS.equals(LocalTransports.kind(proxyInfo.settings)) ? INVISIBLE : VISIBLE);
+            checkImageView.setVisibility(VISIBLE);
         }
 
         public void updateStatus() {
@@ -265,7 +266,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 valueTextView.setTranslationX(x);
                 checkImageView.setTranslationX(x);
                 checkBox.setTranslationX((LocaleController.isRTL ? AndroidUtilities.dp(32) : -AndroidUtilities.dp(32)) + x);
-                checkImageView.setVisibility(enabled || isWebSocketBridge() ? GONE : VISIBLE);
+                checkImageView.setVisibility(enabled ? GONE : VISIBLE);
                 checkImageView.setAlpha(1f);
                 checkImageView.setScaleX(1f);
                 checkImageView.setScaleY(1f);
@@ -302,7 +303,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                             checkBox.setVisibility(VISIBLE);
                         } else {
                             checkImageView.setAlpha(0f);
-                            checkImageView.setVisibility(isWebSocketBridge() ? GONE : VISIBLE);
+                            checkImageView.setVisibility(VISIBLE);
                         }
                     }
 
@@ -685,12 +686,16 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     }
 
     private void showXrayEditor() {
-        new XrayImportDialog(this, config -> activateLocal(LocalTransports.XRAY, config)).show();
+        new XrayImportDialog(this, (config, label) -> activateLocal(LocalTransports.XRAY, config, label)).show();
     }
 
     private void activateLocal(String kind, String config) {
+        activateLocal(kind, config, "");
+    }
+
+    private void activateLocal(String kind, String config, String label) {
         try {
-            LocalTransports.activate(kind, config);
+            LocalTransports.activate(kind, config, label);
             useProxySettings = true;
             updateRows(true);
         } catch (Exception e) {

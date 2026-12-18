@@ -94,6 +94,8 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
     private RoundVideoSession.StateInfo stateInfo;
     private RoundVideoSession.CameraCapabilities capabilities;
     private TelegramRoundVideoUpload upload;
+    private final ArrayList<RoundVideoSession.Result> completedSegments = new ArrayList<>();
+    private int activeSegmentCount = 1;
     private VideoEditedInfo videoEditedInfo;
     private SendOptions pendingSend;
     private boolean finishRequested;
@@ -386,6 +388,9 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         startedNotificationSent = false;
         stopNotificationSent = false;
         lastVisibleDurationMs = 0L;
+        completedSegments.clear();
+        activeSegmentCount = 1;
+        progressView.setSegmentCount(1);
         progressView.setProgress(0f);
         showInitialPlaceholder();
         upload = new TelegramRoundVideoUpload(currentAccount, secretChat);
@@ -397,6 +402,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
                 .setVideoBitrate(SharedSettings.roundVideoVideoBitrate.get())
                 .setCameraResolution(SharedSettings.roundVideoCameraResolution.get())
                 .setFrameRate(app.exteraless.chats.ChatsConfig.extendedFramesPerSecond.Bool() ? RoundVideoSession.FrameRate.FPS_60 : RoundVideoSession.FrameRate.FPS_30)
+                .setContinuousSegmentsEnabled(app.exteraless.settings.LitegramSettingsActivity.infiniteRoundVideos())
                 .setCompositionEnabled(SharedSettings.roundVideoComposition.get())
                 .setListener(sessionListener)
                 .setOutputListener(upload)
@@ -510,7 +516,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         }
         if (state != 1 && state != 4 || pendingSend != null) return;
         long duration = getCurrentDurationMs();
-        if (duration < MINIMUM_DURATION_MS) {
+        if (duration < MINIMUM_DURATION_MS && completedSegments.isEmpty() && activeSegmentCount <= 1) {
             NotificationCenter.getInstance(currentAccount).postNotificationName(
                     NotificationCenter.audioRecordTooShort,
                     recordingGuid,
@@ -562,6 +568,9 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         // Refused once the result was delivered: the recording is being sent.
         if (session == null || !session.cancel()) return;
         pendingSend = null;
+        completedSegments.clear();
+        activeSegmentCount = 1;
+        progressView.setSegmentCount(1);
         postRecordStopped(byGesture ? 0 : 6);
         if (upload != null) upload.release(true);
         upload = null;
@@ -709,7 +718,8 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         );
         lastVisibleDurationMs = duration;
         progressView.setProgress(duration / (float) info.getMaximumDurationMs());
-        dispatchRecordingUiFrame(duration);
+        long totalDuration = Math.max(0, info.getSegmentCount() - 1) * info.getMaximumDurationMs() + duration;
+        dispatchRecordingUiFrame(totalDuration);
     }
 
     private final RoundVideoSession.Listener sessionListener = new RoundVideoSession.Listener() {
@@ -717,6 +727,8 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         public void onStateChanged(@NonNull RoundVideoSession.StateInfo info) {
             RoundVideoSession.State previous = stateInfo == null ? null : stateInfo.getState();
             stateInfo = info;
+            activeSegmentCount = Math.max(1, info.getSegmentCount());
+            progressView.setSegmentCount(activeSegmentCount);
             if (previous == RoundVideoSession.State.RECORDING
                     && info.getState() != RoundVideoSession.State.RECORDING) {
                 saveLastCameraBitmap(true);
@@ -828,6 +840,11 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         }
 
         @Override
+        public void onSegmentCompleted(@NonNull RoundVideoSession.Result result) {
+            completedSegments.add(result);
+        }
+
+        @Override
         public void onCompleted(@NonNull RoundVideoSession.Result result) {
             completeSend(result);
         }
@@ -836,6 +853,9 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         public void onError(@NonNull Exception error) {
             startHeavyOperations();
             FileLog.e(error);
+            completedSegments.clear();
+            activeSegmentCount = 1;
+            progressView.setSegmentCount(1);
             if (upload != null) upload.release(true);
             upload = null;
             if (sendDetached) {
@@ -917,6 +937,32 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         if (options == null) return;
         pendingSend = null;
         sent = true;
+        for (int i = 0; i < completedSegments.size(); i++) {
+            sendSegmentResult(completedSegments.get(i), options);
+        }
+        if (result.getDurationMs() >= MINIMUM_DURATION_MS || completedSegments.isEmpty()) {
+            sendSegmentResult(result, options);
+        } else {
+            // Drop an empty/tiny tail when full 60s segments were already recorded.
+            try {
+                result.getFile().delete();
+            } catch (Throwable ignore) {
+            }
+        }
+        completedSegments.clear();
+        activeSegmentCount = 1;
+        progressView.setSegmentCount(1);
+        if (upload != null) upload.release(false);
+        upload = null;
+        MediaController.getInstance().requestRecordAudioFocus(false);
+        if (sendDetached) {
+            // Released by the session itself right after this completion callback.
+            sendDetached = false;
+            session = null;
+        }
+    }
+
+    private void sendSegmentResult(@NonNull RoundVideoSession.Result result, @NonNull SendOptions options) {
         TelegramRoundVideoUpload.UploadInfo uploadInfo = upload == null
                 ? null
                 : upload.getUploadInfo(result.getOutputId(), result.getFile());
@@ -948,14 +994,6 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
                 false,
                 options.stars
         );
-        if (upload != null) upload.release(false);
-        upload = null;
-        MediaController.getInstance().requestRecordAudioFocus(false);
-        if (sendDetached) {
-            // Released by the session itself right after this completion callback.
-            sendDetached = false;
-            session = null;
-        }
     }
 
     private VideoEditedInfo createVideoEditedInfo(
@@ -1414,6 +1452,8 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         CameraContainer(Context context) {
             super(context);
             setWillNotDraw(false);
+            setClipChildren(false);
+            setClipToPadding(false);
         }
 
         @Override

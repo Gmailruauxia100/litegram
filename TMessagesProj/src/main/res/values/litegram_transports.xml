@@ -60,4 +60,27 @@
     <string name="LgBannerButtonLabel">Open button label</string>
     <string name="LgResetBannerLabel">Reset</string>
     <string name="LgSupporterCredit">Based on exteraGram</string>
+    <string name="LgXrayOutbounds">Outbounds and routing</string>
+    <string name="LgXraySniffing">Traffic sniffing</string>
+    <string name="LgXraySniffingAuto">Auto (when routing/DNS is present)</string>
+    <string name="LgXraySniffingAlways">Always enabled</string>
+    <string name="LgXraySniffingOff">Disabled</string>
+    <string name="LgXrayLogs">Diagnostic log</string>
+    <string name="LgXrayNoLogs">No diagnostic log entries yet.</string>
+    <string name="LgXrayDefaultOutbound">Default</string>
+    <string name="LgWsProxySettings">tg-ws-proxy settings</string>
+    <string name="LgWsFallbackCf">Cloudflare fallback</string>
+    <string name="LgWsH2Media">HTTP/2 media over Cloudflare</string>
+    <string name="LgWsPoolSize">WebSocket pool size per DC</string>
+    <string name="LgWsNoTls">Disable TLS for Cloudflare (port 80)</string>
+    <string name="LgWsFakeTlsDomain">Fake TLS SNI domain (optional)</string>
+    <string name="LgWsCfDomains">Custom Cloudflare domains (optional)</string>
+    <string name="LgWsWorkerDomains">Cloudflare Worker domains (optional)</string>
+    <string name="LgWsDcRedirects">DC IP overrides (DC:IP)</string>
+    <string name="LgWsRestart">Restart bridge</string>
+    <string name="LgWsStatusRunning">Running</string>
+    <string name="LgWsStatusStopped">Stopped</string>
+    <string name="LgWsSettingsSaved">tg-ws-proxy settings updated</string>
+    <string name="LgInfiniteRoundVideos">Infinite round videos</string>
+    <string name="LgInfiniteRoundVideosDesc">Automatically continue recording into x2, x3, ... segments every 60 seconds and send them in order.</string>
 </resources>

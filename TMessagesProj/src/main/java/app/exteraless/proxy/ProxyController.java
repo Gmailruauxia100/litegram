@@ -105,6 +105,12 @@ public final class ProxyController {
             return "";
         }
         String name = getName(info);
+        if (org.telegram.utils.proxy.LocalTransports.XRAY.equals(org.telegram.utils.proxy.LocalTransports.kind(info.settings))) {
+            String label = org.telegram.utils.proxy.LocalTransports.outboundLabel();
+            if (!TextUtils.isEmpty(label)) {
+                return "Xray · " + label;
+            }
+        }
         if (TextUtils.isEmpty(name)) {
             name = info.settings.getType() == ProxySettings.Type.WEB
                     ? info.settings.getAddress() + " (WEB)"
