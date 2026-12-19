@@ -2,6 +2,7 @@ package org.telegram.utils.proxy;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.text.TextUtils;
 import android.widget.Toast;
 
@@ -510,9 +511,14 @@ public final class LocalTransports {
                         xray.getOutputStream().close();
                     } catch (Exception ignored) {
                     }
-                    if (!xray.waitFor(2, TimeUnit.SECONDS)) {
-                        xray.destroyForcibly();
-                        xray.waitFor(1, TimeUnit.SECONDS);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        if (!xray.waitFor(2, TimeUnit.SECONDS)) {
+                            xray.destroyForcibly();
+                            xray.waitFor(1, TimeUnit.SECONDS);
+                        }
+                    } else {
+                        xray.destroy();
+                        xray.waitFor();
                     }
                     xray = null;
                 }
