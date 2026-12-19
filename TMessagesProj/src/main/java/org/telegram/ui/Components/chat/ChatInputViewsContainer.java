@@ -311,7 +311,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                 int alpha = blurredBackgroundDrawable.getAlpha();
                 if (materialYouPanelPaint != null && inputBubbleOffsetLeft == 0 && inputBubbleOffsetRight == 0) {
                     materialYouPanelPaint.setAlpha(alpha);
-                    float panelTop = blurTop + dp(7) - dp(8) + (int) bubbleInputTranlationY;
+                    float panelTop = blurTop - dp(10) + (int) bubbleInputTranlationY;
                     canvas.drawRect(0, panelTop, getMeasuredWidth(), getMeasuredHeight(), materialYouPanelPaint);
                 } else {
                     materialYouInputPaint.setAlpha(alpha);

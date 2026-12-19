@@ -764,17 +764,18 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         rect.set(x - dp(8), y - dp(8), x + cameraContainer.getMeasuredWidth() + dp(8), y + cameraContainer.getMeasuredHeight() + dp(8));
         if (recording) {
             recordedTime = System.currentTimeMillis() - recordStartTime + recordPlusTime;
-            if (recordedTime >= 60_000L && !rolloverPending
-                    && app.exteraless.settings.LitegramSettingsActivity.infiniteRoundVideos()
-                    && !delegate.isInScheduleMode()) {
+            boolean infiniteMode = app.exteraless.settings.LitegramSettingsActivity.infiniteRoundVideos()
+                    && !delegate.isInScheduleMode();
+            long rolloverLimitMs = infiniteMode ? 59_000L : 60_000L;
+            if (infiniteMode && recordedTime >= rolloverLimitMs && !rolloverPending) {
                 rolloverPending = true;
                 requestSegmentRollover();
             }
-            progress = Math.min(1f, recordedTime / 60000.0f);
+            progress = Math.min(1f, recordedTime / (float) rolloverLimitMs);
             invalidate();
         }
 
-        if (progress != 0) {
+        if (progress != 0 || segmentCount > 1) {
             canvas.save();
             if (!flipAnimationInProgress) {
                 canvas.scale(cameraContainer.getScaleX(), cameraContainer.getScaleY(), rect.centerX(), rect.centerY());
@@ -3369,7 +3370,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         private void handleStopRecording(final int send, final SendOptions sendOptions) {
             final boolean hasTail = recordedTime >= 800 || completedSegments.isEmpty();
             final boolean runDone;
-            if (send == ENCODER_SEND_SEND && hasTail && (videoEditedInfo == null || !videoEditedInfo.needConvert()) && !delegate.isInScheduleMode()) {
+            if (send == ENCODER_SEND_SEND && hasTail && completedSegments.isEmpty() && segmentCount <= 1 && (videoEditedInfo == null || !videoEditedInfo.needConvert()) && !delegate.isInScheduleMode()) {
                 runDone = false;
                 if (!sentMedia) {
                     sentMedia = true;
@@ -3544,7 +3545,10 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                             }
                             FileLoader.getInstance(currentAccount).cancelFileUpload(cameraFile.getAbsolutePath(), false);
                         } else {
-                            videoEditedInfo.estimatedSize = Math.max(1, size);
+                            videoEditedInfo.estimatedSize = Math.max(1, size > 0 ? size : videoFile.length());
+                            if (videoEditedInfo.estimatedDuration <= 0 && recordedTime > 0) {
+                                videoEditedInfo.estimatedDuration = recordedTime;
+                            }
                         }
                         videoEditedInfo.roundVideo = true;
                         videoEditedInfo.file = file;
@@ -3863,6 +3867,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                 } else if (encoderStatus == MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED) {
                 } else if (encoderStatus == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     MediaFormat newFormat = videoEncoder.getOutputFormat();
+                    cachedVideoTrackFormat = newFormat;
                     if (videoTrackIndex == -5) {
                         videoTrackIndex = mediaMuxer.addTrack(newFormat, false);
                         if (newFormat.containsKey(MediaFormat.KEY_PREPEND_HEADER_TO_SYNC_FRAMES) && newFormat.getInteger(MediaFormat.KEY_PREPEND_HEADER_TO_SYNC_FRAMES) == 1) {
@@ -3927,7 +3932,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                                     allowSendingWhileRecording = false;
                                     segmentVideoPtsBaseUs = videoBufferInfo.presentationTimeUs;
                                     segmentAudioPtsBaseUs = Long.MAX_VALUE;
-                                    segmentAudioElapsedBaseUs += 60_000_000L;
+                                    segmentAudioElapsedBaseUs += Math.max(1_000_000L, segDur * 1000L);
                                     Runnable finishOld = () -> {
                                         try {
                                             oldMuxer.finishMovie();
@@ -3981,15 +3986,20 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                                 bufferInfo.flags = videoBufferInfo.flags;
                                 bufferInfo.presentationTimeUs = videoBufferInfo.presentationTimeUs;
                                 ByteBuffer byteBuffer = AndroidUtilities.cloneByteBuffer(encodedData);
+                                final MP4Builder targetMuxer = mediaMuxer;
+                                final int targetVideoTrack = videoTrackIndex;
+                                final File targetFile = videoFile;
+                                final boolean targetDiff = writingToDifferentFile;
+                                final boolean targetAllowSend = allowSendingWhileRecording;
                                 fileWriteQueue.postRunnable(() -> {
                                     long availableSize = 0;
                                     try {
-                                        availableSize = mediaMuxer.writeSampleData(videoTrackIndex, byteBuffer, bufferInfo, true);
+                                        availableSize = targetMuxer.writeSampleData(targetVideoTrack, byteBuffer, bufferInfo, true);
                                     } catch (Exception e) {
                                         e.printStackTrace();
                                     }
-                                    if (availableSize != 0 && !writingToDifferentFile && allowSendingWhileRecording) {
-                                        didWriteData(videoFile, availableSize, false);
+                                    if (availableSize != 0 && !targetDiff && targetAllowSend) {
+                                        didWriteData(targetFile, availableSize, false);
                                     }
                                 });
                             } else {
@@ -4070,15 +4080,20 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                             bufferInfo.flags = audioBufferInfo.flags;
                             bufferInfo.presentationTimeUs = audioBufferInfo.presentationTimeUs;
                             ByteBuffer byteBuffer = AndroidUtilities.cloneByteBuffer(encodedData);
+                            final MP4Builder targetMuxer = mediaMuxer;
+                            final int targetAudioTrack = audioTrackIndex;
+                            final File targetFile = videoFile;
+                            final boolean targetDiff = writingToDifferentFile;
+                            final boolean targetAllowSend = allowSendingWhileRecording;
                             fileWriteQueue.postRunnable(() -> {
                                 long availableSize = 0;
                                 try {
-                                    availableSize = mediaMuxer.writeSampleData(audioTrackIndex, byteBuffer, bufferInfo, false);
+                                    availableSize = targetMuxer.writeSampleData(targetAudioTrack, byteBuffer, bufferInfo, false);
                                 } catch (Exception e) {
                                     e.printStackTrace();
                                 }
-                                if (availableSize != 0 && !writingToDifferentFile && allowSendingWhileRecording) {
-                                    didWriteData(videoFile, availableSize, false);
+                                if (availableSize != 0 && !targetDiff && targetAllowSend) {
+                                    didWriteData(targetFile, availableSize, false);
                                 }
                             });
                             if (audioEncoder != null) {

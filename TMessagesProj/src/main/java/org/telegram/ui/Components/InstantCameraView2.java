@@ -710,15 +710,18 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
     private void updateRecordingUiFrame() {
         RoundVideoSession.StateInfo info = stateInfo;
         if (info == null || info.getState() != RoundVideoSession.State.RECORDING) return;
+        long ringMaxMs = app.exteraless.settings.LitegramSettingsActivity.infiniteRoundVideos()
+                ? Math.max(1000L, info.getMaximumDurationMs() - 1000L)
+                : info.getMaximumDurationMs();
         long duration = Math.min(
-                info.getMaximumDurationMs(),
+                ringMaxMs,
                 info.getRecordedDurationMs()
                         + SystemClock.elapsedRealtime()
                         - info.getRecordingStartedAtRealtimeMs()
         );
         lastVisibleDurationMs = duration;
-        progressView.setProgress(duration / (float) info.getMaximumDurationMs());
-        long totalDuration = Math.max(0, info.getSegmentCount() - 1) * info.getMaximumDurationMs() + duration;
+        progressView.setProgress(duration / (float) ringMaxMs);
+        long totalDuration = Math.max(0, info.getSegmentCount() - 1) * ringMaxMs + duration;
         dispatchRecordingUiFrame(totalDuration);
     }
 

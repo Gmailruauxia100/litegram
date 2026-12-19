@@ -999,7 +999,7 @@ public final class RoundVideoSession {
         recordingStartedAtRealtimeMs = SystemClock.elapsedRealtime();
         diagnostics.log("recording started: retainedDurationMs=" + recordedDurationMs);
         setState(State.RECORDING);
-        long remaining = maximumDurationMs - recordedDurationMs;
+        long remaining = segmentDurationLimitMs() - recordedDurationMs;
         if (remaining <= 0 || pauseAfterRecordingStarts) {
             pauseAfterRecordingStarts = false;
             pauseRecording();
@@ -1366,6 +1366,10 @@ public final class RoundVideoSession {
         createOutputGenerationOnFileThread(includeAudio);
     }
 
+    private long segmentDurationLimitMs() {
+        return continuousSegmentsEnabled ? Math.max(1000L, maximumDurationMs - 1000L) : maximumDurationMs;
+    }
+
     private void rolloverToNextSegment() {
         requireMainThread();
         if (state != State.RECORDING) return;
@@ -1403,7 +1407,7 @@ public final class RoundVideoSession {
                 + ", previousId=" + previousGeneration.id
                 + ", nextId=" + nextGeneration.id);
         mainHandler.removeCallbacks(durationLimitRunnable);
-        mainHandler.postDelayed(durationLimitRunnable, maximumDurationMs);
+        mainHandler.postDelayed(durationLimitRunnable, segmentDurationLimitMs());
         notifyState();
     }
 

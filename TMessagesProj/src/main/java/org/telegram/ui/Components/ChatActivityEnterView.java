@@ -3891,9 +3891,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (parentFragment != null && parentFragment.usesMaterialYouComposer()) {
                     googlePillPaint.setColor(MaterialYouColors.chatInputContainer(resourcesProvider));
                     float left = emojiButton != null && emojiButton.getVisibility() == VISIBLE && emojiButtonAlpha > 0.05f
-                            ? dp(46) : dp(8);
-                    googlePillRect.set(left, 0, getWidth() - dp(2), getHeight());
-                    float r = dp(22);
+                            ? dp(48) : dp(10);
+                    googlePillRect.set(left, dp(2), getWidth() - dp(4), getHeight() - dp(2));
+                    float r = dp(24);
                     canvas.drawRoundRect(googlePillRect, r, r, googlePillPaint);
                 }
                 super.dispatchDraw(canvas);
@@ -8971,7 +8971,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         messageEditText.setMaxLines(6);
         messageEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
         messageEditText.setGravity(Gravity.BOTTOM);
-        messageEditText.setPadding(0, dp(9), 0, dp(10));
+        boolean materialComposer = parentFragment != null && parentFragment.usesMaterialYouComposer();
+        messageEditText.setPadding(0, dp(materialComposer ? 11 : 9), 0, dp(materialComposer ? 11 : 10));
         messageEditText.setBackgroundDrawable(null);
         ThemeBind.textColor(messageEditText, Theme.key_chat_messagePanelText, resourcesProvider);
         ThemeBind.linkTextColor(messageEditText, Theme.key_chat_messageLinkOut, resourcesProvider);
@@ -8980,8 +8981,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         ThemeBind.hintTextColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
         ThemeBind.cursorColor(messageEditText, Theme.key_chat_messagePanelCursor, resourcesProvider);
         ThemeBind.editHandlesColor(messageEditText, Theme.key_chat_TextSelectionCursor, resourcesProvider);
-        int textLeftMargin = (parentFragment != null && parentFragment.usesMaterialYouComposer()) ? 58 : 52;
-        messageEditTextContainer.addView(messageEditText, 1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, textLeftMargin, 0, isChat ? 50 : 2, 1.5f));
+        int textLeftMargin = materialComposer ? 66 : 52;
+        int textRightMargin = materialComposer ? (isChat ? 54 : 16) : (isChat ? 50 : 2);
+        messageEditTextContainer.addView(messageEditText, 1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, textLeftMargin, 0, textRightMargin, 1.5f));
 
         richDraftPreview = new RichMessageLayout.PreviewView(getContext(), currentAccount, resourcesProvider);
         richDraftPreview.setAllowActions(false);
