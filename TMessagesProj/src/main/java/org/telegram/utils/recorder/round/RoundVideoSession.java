@@ -575,14 +575,7 @@ public final class RoundVideoSession {
     private volatile File previewFile;
     private ExoPlayer player;
 
-    private final Runnable durationLimitRunnable = () -> {
-        if (state != State.RECORDING) return;
-        if (continuousSegmentsEnabled) {
-            rolloverToNextSegment();
-        } else {
-            pauseRecording();
-        }
-    };
+    private final Runnable durationLimitRunnable;
 
     private final Runnable previewProgressRunnable = new Runnable() {
         @Override
@@ -614,6 +607,14 @@ public final class RoundVideoSession {
         requestedFrameRate = builder.frameRate;
         maximumDurationMs = builder.maximumDurationMs;
         continuousSegmentsEnabled = builder.continuousSegmentsEnabled;
+        durationLimitRunnable = () -> {
+            if (state != State.RECORDING) return;
+            if (continuousSegmentsEnabled) {
+                rolloverToNextSegment();
+            } else {
+                pauseRecording();
+            }
+        };
         compositionEnabled = builder.compositionEnabled;
         listener = builder.listener;
         outputListener = builder.outputListener;
