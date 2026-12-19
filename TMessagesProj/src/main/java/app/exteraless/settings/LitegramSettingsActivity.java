@@ -40,7 +40,7 @@ public class LitegramSettingsActivity extends BaseFragment {
 
     private static final int QUANTA = 11, BANNER_ACTION = 12, BANNER_LABEL = 13, CONFIRM_JOIN = 14;
     private static final int HIDE_BOT_OPEN = 15, TYPING_STICKER = 16, HIDE_BIRTHDAYS = 17;
-    private static final int SOUND_CHOICE = 18, INFINITE_ROUND = 20, PICK_AUDIO = 7193;
+    private static final int SOUND_CHOICE = 18, INFINITE_ROUND = 20, MATERIAL_ACCENT = 21, PICK_AUDIO = 7193;
     private static final String ACTION_KEY = "litegram_banner_action";
     private static final String LABEL_KEY = "litegram_banner_open_label";
 
@@ -227,8 +227,79 @@ public class LitegramSettingsActivity extends BaseFragment {
         items.add(UItem.asCheck(HIDE_PRIVATE, getString(R.string.OEChatsHideReactionsPrivate)).setChecked(ChatsConfig.hideReactionsInPrivate.Bool()));
         items.add(UItem.asCheck(HIDE_GROUP, getString(R.string.OEChatsHideReactionsGroups)).setChecked(ChatsConfig.hideReactionsInGroups.Bool()));
         items.add(UItem.asCheck(HIDE_CHANNEL, getString(R.string.OEChatsHideReactionsChannels)).setChecked(ChatsConfig.hideReactionsInChannels.Bool()));
+        items.add(UItem.asButton(MATERIAL_ACCENT, getString(R.string.LgMaterialAccent), currentAccentLabel()));
         items.add(UItem.asButton(APPEARANCE, getString(R.string.OpenExteraAppearance)));
         adapter.whiteSectionEnd();
+    }
+
+    private String currentAccentLabel() {
+        int mode = app.exteraless.appearance.MaterialYouColors.getAccentMode();
+        if (mode == app.exteraless.appearance.MaterialYouColors.ACCENT_SYSTEM) {
+            return getString(R.string.LgMaterialAccentSystem);
+        }
+        if (mode == app.exteraless.appearance.MaterialYouColors.ACCENT_CUSTOM) {
+            return String.format("#%06X", 0xFFFFFF & app.exteraless.appearance.MaterialYouColors.getCustomAccentColor());
+        }
+        return getString(R.string.LgMaterialAccentTheme);
+    }
+
+    private void chooseMaterialAccent() {
+        String[] options = new String[]{
+                getString(R.string.LgMaterialAccentSystem),
+                getString(R.string.LgMaterialAccentTheme),
+                getString(R.string.LgMaterialAccentLavender) + " (#BFC0F6)",
+                getString(R.string.LgMaterialAccentBlue) + " (#8AB4F8)",
+                getString(R.string.LgMaterialAccentMint) + " (#81C995)",
+                getString(R.string.LgMaterialAccentCoral) + " (#F28B82)",
+                getString(R.string.LgMaterialAccentAmber) + " (#FDD663)",
+                getString(R.string.LgMaterialAccentRose) + " (#F48FB1)",
+                getString(R.string.LgMaterialAccentCustomHex)
+        };
+        int[] presetColors = new int[]{
+                0, 0,
+                0xFFBFC0F6, 0xFF8AB4F8, 0xFF81C995, 0xFFF28B82, 0xFFFDD663, 0xFFF48FB1
+        };
+        showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                .setTitle(getString(R.string.LgMaterialAccent))
+                .setItems(options, (dialog, index) -> {
+                    if (index == 0) {
+                        app.exteraless.appearance.MaterialYouColors.setAccentMode(app.exteraless.appearance.MaterialYouColors.ACCENT_SYSTEM);
+                        list.adapter.update(true);
+                    } else if (index == 1) {
+                        app.exteraless.appearance.MaterialYouColors.setAccentMode(app.exteraless.appearance.MaterialYouColors.ACCENT_THEME);
+                        list.adapter.update(true);
+                    } else if (index < presetColors.length) {
+                        app.exteraless.appearance.MaterialYouColors.setCustomAccentColor(presetColors[index]);
+                        list.adapter.update(true);
+                    } else {
+                        editCustomAccentHex();
+                    }
+                })
+                .create());
+    }
+
+    private void editCustomAccentHex() {
+        EditText field = new EditText(getParentActivity());
+        field.setSingleLine(true);
+        field.setHint("#BFC0F6");
+        field.setText(String.format("#%06X", 0xFFFFFF & app.exteraless.appearance.MaterialYouColors.getCustomAccentColor()));
+        field.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        field.setHintTextColor(getThemedColor(Theme.key_dialogTextHint));
+        showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                .setTitle(getString(R.string.LgMaterialAccentCustomHex))
+                .setView(field)
+                .setPositiveButton(getString(R.string.Save), (d, w) -> {
+                    String raw = field.getText().toString().trim();
+                    if (!raw.startsWith("#")) raw = "#" + raw;
+                    try {
+                        int parsed = android.graphics.Color.parseColor(raw);
+                        app.exteraless.appearance.MaterialYouColors.setCustomAccentColor(parsed);
+                        list.adapter.update(true);
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                })
+                .setNegativeButton(getString(R.string.Cancel), null)
+                .create());
     }
 
     private void chooseSound() {
@@ -327,6 +398,7 @@ public class LitegramSettingsActivity extends BaseFragment {
             case BANNER_ACTION -> chooseBannerAction();
             case SOUND_CHOICE -> chooseSound();
             case BANNER_LABEL -> editBannerLabel();
+            case MATERIAL_ACCENT -> chooseMaterialAccent();
             case APPEARANCE -> presentFragment(new OpenExteraAppearanceActivity());
             case HIDE_PRIVATE -> ChatsConfig.hideReactionsInPrivate.setConfigBool(!ChatsConfig.hideReactionsInPrivate.Bool());
             case HIDE_GROUP -> ChatsConfig.hideReactionsInGroups.setConfigBool(!ChatsConfig.hideReactionsInGroups.Bool());

@@ -9374,13 +9374,21 @@ public class Theme {
             return 0x00ffffff;
         }
         if (provider != null) {
+            int resolved;
             if (provider.isCompactMode()) {
                 final Integer compactColor = getCompactColor(key, provider);
                 if (compactColor != null) {
-                    return compactColor;
+                    resolved = compactColor;
+                } else {
+                    resolved = provider.getColor(key);
                 }
+            } else {
+                resolved = provider.getColor(key);
             }
-            return provider.getColor(key);
+            if (app.exteraless.appearance.MaterialYouColors.hasAccentOverride()) {
+                return app.exteraless.appearance.MaterialYouColors.overrideAccentColor(key, resolved);
+            }
+            return resolved;
         }
         return getColor(key);
     }
@@ -9414,7 +9422,11 @@ public class Theme {
         if (key_divider == key && !resolvingDividerColor && app.exteraless.appearance.AppearanceConfig.dividerHidden()) {
             return 0x00ffffff;
         }
-        return getColorFromTable(currentColors, key, isDefault);
+        int color = getColorFromTable(currentColors, key, isDefault);
+        if (app.exteraless.appearance.MaterialYouColors.hasAccentOverride()) {
+            return app.exteraless.appearance.MaterialYouColors.overrideAccentColor(key, color);
+        }
+        return color;
     }
 
     /**

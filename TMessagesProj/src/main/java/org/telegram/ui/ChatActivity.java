@@ -13717,6 +13717,7 @@ public class ChatActivity extends BaseFragment implements
             paddingBottom = AndroidUtilities.navigationBarHeight;
         } else {
             paddingBottom = blurredViewBottomOffset + dp(9 + 7)
+                + (usesMaterialYouComposer() ? dp(12) : 0)
                 + inputIslandHeightCurrent
                 + getTopicTabsSideSize(TopicsTabsView.Position.BOTTOM)
                 + windowInsetsStateHolder.getAnimatedMaxBottomInset();

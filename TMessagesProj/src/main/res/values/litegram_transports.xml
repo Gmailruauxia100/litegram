@@ -83,4 +83,14 @@
     <string name="LgWsSettingsSaved">tg-ws-proxy settings updated</string>
     <string name="LgInfiniteRoundVideos">Infinite round videos</string>
     <string name="LgInfiniteRoundVideosDesc">Automatically continue recording into x2, x3, ... segments every 60 seconds and send them in order.</string>
+    <string name="LgMaterialAccent">Material accent color</string>
+    <string name="LgMaterialAccentSystem">System (Material You)</string>
+    <string name="LgMaterialAccentTheme">From theme</string>
+    <string name="LgMaterialAccentLavender">Lavender</string>
+    <string name="LgMaterialAccentBlue">Material Blue</string>
+    <string name="LgMaterialAccentMint">Mint</string>
+    <string name="LgMaterialAccentCoral">Coral</string>
+    <string name="LgMaterialAccentAmber">Amber</string>
+    <string name="LgMaterialAccentRose">Rose</string>
+    <string name="LgMaterialAccentCustomHex">Custom HEX color…</string>
 </resources>

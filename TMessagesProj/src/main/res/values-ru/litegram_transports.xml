@@ -83,4 +83,14 @@
     <string name="LgWsSettingsSaved">Настройки tg-ws-proxy сохранены</string>
     <string name="LgInfiniteRoundVideos">Бесконечные кружки</string>
     <string name="LgInfiniteRoundVideosDesc">После 60 секунд автоматически продолжает запись в x2, x3… и отправляет все кружки по порядку.</string>
+    <string name="LgMaterialAccent">Цвет акцента (Material)</string>
+    <string name="LgMaterialAccentSystem">Системный (Material You)</string>
+    <string name="LgMaterialAccentTheme">Из темы</string>
+    <string name="LgMaterialAccentLavender">Лавандовый</string>
+    <string name="LgMaterialAccentBlue">Синий Material</string>
+    <string name="LgMaterialAccentMint">Мятный</string>
+    <string name="LgMaterialAccentCoral">Коралловый</string>
+    <string name="LgMaterialAccentAmber">Янтарный</string>
+    <string name="LgMaterialAccentRose">Розовый</string>
+    <string name="LgMaterialAccentCustomHex">Свой HEX-цвет…</string>
 </resources>
