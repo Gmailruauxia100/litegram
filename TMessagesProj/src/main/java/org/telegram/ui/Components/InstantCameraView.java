@@ -1216,8 +1216,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             MediaController.PhotoEntry entry = new MediaController.PhotoEntry(0, 0, 0, cameraFile.getAbsolutePath(), 0, true, 0, 0, 0);
             entry.ttl = ttl;
             entry.effectId = effectId;
-            sendCompletedSegments(new SendOptions(notify, scheduleDate, scheduleRepeatPeriod, ttl, effectId, stars));
-            delegate.sendMedia(entry, videoEditedInfo, notify, scheduleDate, scheduleRepeatPeriod, false, stars);
+            sendSegmentsSequentially(entry, videoEditedInfo, new SendOptions(notify, scheduleDate, scheduleRepeatPeriod, ttl, effectId, stars));
             if (scheduleDate != 0) {
                 startAnimation(false, false);
             }
@@ -2466,8 +2465,12 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         completedSegments.clear();
     }
 
-    private void sendCompletedSegments(SendOptions options) {
-        if (completedSegments.isEmpty()) return;
+    private void sendSegmentsSequentially(MediaController.PhotoEntry tailEntry, VideoEditedInfo tailInfo, SendOptions options) {
+        ArrayList<RoundVideoSequenceQueue.Segment> batch = new ArrayList<>(completedSegments.size() + 1);
+        final boolean notify = options == null || options.notify;
+        final int scheduleDate = options != null ? options.scheduleDate : 0;
+        final int scheduleRepeatPeriod = options != null ? options.scheduleRepeatPeriod : 0;
+        final long stars = options != null ? options.stars : 0;
         for (int i = 0; i < completedSegments.size(); i++) {
             CompletedSegment seg = completedSegments.get(i);
             VideoEditedInfo segInfo = new VideoEditedInfo();
@@ -2486,17 +2489,23 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                 entry.ttl = options.ttl;
                 entry.effectId = options.effectId;
             }
-            delegate.sendMedia(
-                    entry,
-                    segInfo,
-                    options == null || options.notify,
-                    options != null ? options.scheduleDate : 0,
-                    options != null ? options.scheduleRepeatPeriod : 0,
-                    false,
-                    options != null ? options.stars : 0
-            );
+            final boolean isFirst = batch.isEmpty();
+            Runnable delegateSender = isFirst
+                    ? () -> delegate.sendMedia(entry, segInfo, notify, scheduleDate, scheduleRepeatPeriod, false, stars)
+                    : null;
+            batch.add(new RoundVideoSequenceQueue.Segment(entry, segInfo, notify, scheduleDate, scheduleRepeatPeriod, stars, delegateSender));
         }
         completedSegments.clear();
+        if (tailEntry != null && tailInfo != null) {
+            final boolean isFirst = batch.isEmpty();
+            Runnable delegateSender = isFirst
+                    ? () -> delegate.sendMedia(tailEntry, tailInfo, notify, scheduleDate, scheduleRepeatPeriod, false, stars)
+                    : null;
+            batch.add(new RoundVideoSequenceQueue.Segment(tailEntry, tailInfo, notify, scheduleDate, scheduleRepeatPeriod, stars, delegateSender));
+        }
+        if (!batch.isEmpty()) {
+            RoundVideoSequenceQueue.enqueue(currentAccount, delegate.getDialogId(), batch);
+        }
     }
 
     private static class EncoderHandler extends Handler {
@@ -3375,7 +3384,6 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                 if (!sentMedia) {
                     sentMedia = true;
                     AndroidUtilities.runOnUIThread(() -> {
-                        sendCompletedSegments(sendOptions);
                         videoEditedInfo = new VideoEditedInfo();
                         videoEditedInfo.startTime = -1;
                         videoEditedInfo.endTime = -1;
@@ -3398,7 +3406,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                             entry.ttl = sendOptions.ttl;
                             entry.effectId = sendOptions.effectId;
                         }
-                        delegate.sendMedia(entry, videoEditedInfo, sendOptions == null || sendOptions.notify, sendOptions != null ? sendOptions.scheduleDate : 0, sendOptions != null ? sendOptions.scheduleRepeatPeriod : 0, false, sendOptions != null ? sendOptions.stars : 0);
+                        sendSegmentsSequentially(entry, videoEditedInfo, sendOptions);
                     });
                 }
             } else {
@@ -3512,7 +3520,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                     videoFile.delete();
                 } catch (Throwable ignore) {}
                 AndroidUtilities.runOnUIThread(() -> {
-                    sendCompletedSegments(sendOptions);
+                    sendSegmentsSequentially(null, null, sendOptions);
                     MediaController.getInstance().requestRecordAudioFocus(false);
                     segmentCount = 1;
                     rolloverPending = false;
@@ -3561,7 +3569,6 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                         videoEditedInfo.originalPath = videoFile.getAbsolutePath();
                         final VideoEditedInfo info = videoEditedInfo;
                         if (send == ENCODER_SEND_SEND) {
-                            sendCompletedSegments(sendOptions);
                             if (delegate.isInScheduleMode()) {
                                 AlertsCreator.createScheduleDatePickerDialog(delegate.getParentActivity(), delegate.getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> {
                                     MediaController.PhotoEntry entry = new MediaController.PhotoEntry(0, 0, 0, videoFile.getAbsolutePath(), 0, true, 0, 0, 0);
@@ -3569,7 +3576,15 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                                         entry.ttl = sendOptions.ttl;
                                         entry.effectId = sendOptions.effectId;
                                     }
-                                    delegate.sendMedia(entry, info, notify || sendOptions == null || sendOptions.notify, scheduleDate != 0 ? scheduleDate : sendOptions != null ? sendOptions.scheduleDate : 0, scheduleRepeatPeriod != 0 ? scheduleRepeatPeriod : sendOptions != null ? sendOptions.scheduleRepeatPeriod : 0, false, sendOptions != null ? sendOptions.stars : 0);
+                                    SendOptions scheduledOptions = new SendOptions(
+                                            notify || sendOptions == null || sendOptions.notify,
+                                            scheduleDate != 0 ? scheduleDate : sendOptions != null ? sendOptions.scheduleDate : 0,
+                                            scheduleRepeatPeriod != 0 ? scheduleRepeatPeriod : sendOptions != null ? sendOptions.scheduleRepeatPeriod : 0,
+                                            sendOptions != null ? sendOptions.ttl : 0,
+                                            sendOptions != null ? sendOptions.effectId : 0,
+                                            sendOptions != null ? sendOptions.stars : 0
+                                    );
+                                    sendSegmentsSequentially(entry, info, scheduledOptions);
                                     startAnimation(false, false);
                                 }, () -> {
                                     startAnimation(false, false);
@@ -3580,7 +3595,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                                     entry.ttl = sendOptions.ttl;
                                     entry.effectId = sendOptions.effectId;
                                 }
-                                delegate.sendMedia(entry, info, sendOptions == null || sendOptions.notify, sendOptions != null ? sendOptions.scheduleDate : 0, sendOptions != null ? sendOptions.scheduleRepeatPeriod : 0, false, sendOptions != null ? sendOptions.stars : 0);
+                                sendSegmentsSequentially(entry, info, sendOptions);
                             }
                             videoEditedInfo = null;
                         } else {

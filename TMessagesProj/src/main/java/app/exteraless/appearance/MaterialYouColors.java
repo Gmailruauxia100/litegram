@@ -12,19 +12,28 @@ public final class MaterialYouColors {
     }
 
     public static int surfaceContainer(Theme.ResourcesProvider provider) {
-        return role("surface_container_light", "surface_container_dark", tintSurface(provider, 0.06f), provider);
+        int surface = Theme.getColor(Theme.key_windowBackgroundWhite, provider);
+        int fallback = ColorUtils.calculateLuminance(surface) < 0.25
+                ? ColorUtils.blendARGB(ColorUtils.setAlphaComponent(surface, 255), 0xFF3A424D, 0.35f)
+                : tintSurface(provider, 0.06f);
+        return role("surface_container_light", "surface_container_high_dark", fallback, provider);
     }
 
     public static int chatInputPanel(Theme.ResourcesProvider provider) {
-        int panel = Theme.getColor(Theme.key_chat_messagePanelBackground, provider);
-        return role("surface_container_light", "surface_container_dark", ColorUtils.setAlphaComponent(panel, 255), provider);
+        int panel = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_messagePanelBackground, provider), 255);
+        int fallback = ColorUtils.calculateLuminance(panel) < 0.25
+                ? ColorUtils.blendARGB(panel, 0xFF3E3F4A, 0.35f)
+                : panel;
+        return role("surface_container_high_light", "surface_container_high_dark", fallback, provider);
     }
 
     public static int chatInputContainer(Theme.ResourcesProvider provider) {
         int panel = chatInputPanel(provider);
-        int text = Theme.getColor(Theme.key_chat_messagePanelText, provider);
-        float blend = ColorUtils.calculateLuminance(panel) > 0.4 ? 0.06f : 0.08f;
-        return ColorUtils.setAlphaComponent(ColorUtils.blendARGB(panel, ColorUtils.setAlphaComponent(text, 255), blend), 255);
+        int fallback = ColorUtils.calculateLuminance(panel) > 0.4
+                ? ColorUtils.blendARGB(panel, 0xFFFFFFFF, 0.65f)
+                : ColorUtils.blendARGB(panel, 0xFF14141A, 0.45f);
+        return role("surface_container_lowest_light", "surface_container_low_dark",
+                ColorUtils.setAlphaComponent(fallback, 255), provider);
     }
 
     public static int primaryContainer(Theme.ResourcesProvider provider) {

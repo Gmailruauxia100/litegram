@@ -3890,10 +3890,14 @@ public class ChatActivityEnterView extends FrameLayout implements
             protected void dispatchDraw(@NonNull Canvas canvas) {
                 if (parentFragment != null && parentFragment.usesMaterialYouComposer()) {
                     googlePillPaint.setColor(MaterialYouColors.chatInputContainer(resourcesProvider));
-                    float left = emojiButton != null && emojiButton.getVisibility() == VISIBLE && emojiButtonAlpha > 0.05f
-                            ? dp(48) : dp(10);
+                    float left;
+                    if (emojiButton != null && emojiButton.getVisibility() == VISIBLE && emojiButtonAlpha > 0.05f) {
+                        left = Math.max(dp(48), emojiButton.getRight() + dp(4));
+                    } else {
+                        left = dp(10);
+                    }
                     googlePillRect.set(left, dp(2), getWidth() - dp(4), getHeight() - dp(2));
-                    float r = dp(24);
+                    float r = dp(16);
                     canvas.drawRoundRect(googlePillRect, r, r, googlePillPaint);
                 }
                 super.dispatchDraw(canvas);
@@ -13889,7 +13893,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         slowModeButton.setVisibility(visible ? VISIBLE : GONE);
         int padding = visible ? dp(slowModeButton.isPremiumMode ? 26 : 16) : 0;
         if (messageEditText != null && messageEditText.getPaddingRight() != padding) {
-            messageEditText.setPadding(0, dp(9), padding, dp(10));
+            boolean materialComposer = parentFragment != null && parentFragment.usesMaterialYouComposer();
+            messageEditText.setPadding(0, dp(materialComposer ? 11 : 9), padding, dp(materialComposer ? 11 : 10));
         }
     }
 
@@ -13919,7 +13924,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (scheduledButton != null && scheduledButton.getTag() != null) {
                 layoutParams.rightMargin = dp(50);
             } else {
-                layoutParams.rightMargin = dp(2);
+                boolean materialComposer = parentFragment != null && parentFragment.usesMaterialYouComposer();
+                layoutParams.rightMargin = dp(materialComposer ? 16 : 2);
             }
         }
         if (dictTypingIntoField() || dictHold() && recordingAudioVideo) {
@@ -20307,6 +20313,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int wasHeight = textFieldContainer.getMeasuredHeight();
+        int materialExtraLeft = (parentFragment != null && parentFragment.usesMaterialYouComposer()) ? dp(14) : 0;
         if (botCommandsMenuButton != null && botCommandsMenuButton.getTag() != null) {
             botCommandsMenuButton.measure(widthMeasureSpec, heightMeasureSpec);
             ((MarginLayoutParams) emojiButton.getLayoutParams()).leftMargin = dp(10) + (botCommandsMenuButton == null ? 0 : botCommandsMenuButton.getMeasuredWidth());
@@ -20314,10 +20321,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                 ((MarginLayoutParams) deleteRichDraftButton.getLayoutParams()).leftMargin = dp(10) + (botCommandsMenuButton == null ? 0 : botCommandsMenuButton.getMeasuredWidth());
             }
             if (messageEditText != null) {
-                ((MarginLayoutParams) messageEditText.getLayoutParams()).leftMargin = dp(57) + (botCommandsMenuButton == null ? 0 : botCommandsMenuButton.getMeasuredWidth());
+                ((MarginLayoutParams) messageEditText.getLayoutParams()).leftMargin = dp(57) + materialExtraLeft + (botCommandsMenuButton == null ? 0 : botCommandsMenuButton.getMeasuredWidth());
             }
             if (richDraftPreview != null) {
-                ((MarginLayoutParams) richDraftPreview.getLayoutParams()).leftMargin = dp(57) + (botCommandsMenuButton == null ? 0 : botCommandsMenuButton.getMeasuredWidth());
+                ((MarginLayoutParams) richDraftPreview.getLayoutParams()).leftMargin = dp(57) + materialExtraLeft + (botCommandsMenuButton == null ? 0 : botCommandsMenuButton.getMeasuredWidth());
             }
         } else if (senderSelectView != null && senderSelectView.getVisibility() == View.VISIBLE) {
             int width = senderSelectView.getLayoutParams().width, height = senderSelectView.getLayoutParams().height;
@@ -20327,10 +20334,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                 ((MarginLayoutParams) deleteRichDraftButton.getLayoutParams()).leftMargin = dp(7) + width;
             }
             if (messageEditText != null) {
-                ((MarginLayoutParams) messageEditText.getLayoutParams()).leftMargin = dp(54) + width;
+                ((MarginLayoutParams) messageEditText.getLayoutParams()).leftMargin = dp(54) + materialExtraLeft + width;
             }
             if (richDraftPreview != null) {
-                ((MarginLayoutParams) richDraftPreview.getLayoutParams()).leftMargin = dp(54) + width;
+                ((MarginLayoutParams) richDraftPreview.getLayoutParams()).leftMargin = dp(54) + materialExtraLeft + width;
             }
         } else {
             ((MarginLayoutParams) emojiButton.getLayoutParams()).leftMargin = dp(3);
@@ -20338,10 +20345,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                 ((MarginLayoutParams) deleteRichDraftButton.getLayoutParams()).leftMargin = dp(3);
             }
             if (messageEditText != null) {
-                ((MarginLayoutParams) messageEditText.getLayoutParams()).leftMargin = dp(50);
+                ((MarginLayoutParams) messageEditText.getLayoutParams()).leftMargin = dp(50) + materialExtraLeft;
             }
             if (richDraftPreview != null) {
-                ((MarginLayoutParams) richDraftPreview.getLayoutParams()).leftMargin = dp(50);
+                ((MarginLayoutParams) richDraftPreview.getLayoutParams()).leftMargin = dp(50) + materialExtraLeft;
             }
         }
         updateBotCommandsMenuContainerTopPadding();

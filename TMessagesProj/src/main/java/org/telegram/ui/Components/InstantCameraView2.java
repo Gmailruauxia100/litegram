@@ -940,11 +940,12 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         if (options == null) return;
         pendingSend = null;
         sent = true;
+        ArrayList<RoundVideoSequenceQueue.Segment> batch = new ArrayList<>(completedSegments.size() + 1);
         for (int i = 0; i < completedSegments.size(); i++) {
-            sendSegmentResult(completedSegments.get(i), options);
+            batch.add(buildSegment(completedSegments.get(i), options, batch.isEmpty()));
         }
         if (result.getDurationMs() >= MINIMUM_DURATION_MS || completedSegments.isEmpty()) {
-            sendSegmentResult(result, options);
+            batch.add(buildSegment(result, options, batch.isEmpty()));
         } else {
             // Drop an empty/tiny tail when full 60s segments were already recorded.
             try {
@@ -955,6 +956,9 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         completedSegments.clear();
         activeSegmentCount = 1;
         progressView.setSegmentCount(1);
+        if (!batch.isEmpty()) {
+            RoundVideoSequenceQueue.enqueue(currentAccount, delegate.getDialogId(), batch);
+        }
         if (upload != null) upload.release(false);
         upload = null;
         MediaController.getInstance().requestRecordAudioFocus(false);
@@ -965,7 +969,11 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         }
     }
 
-    private void sendSegmentResult(@NonNull RoundVideoSession.Result result, @NonNull SendOptions options) {
+    private RoundVideoSequenceQueue.Segment buildSegment(
+            @NonNull RoundVideoSession.Result result,
+            @NonNull SendOptions options,
+            boolean isFirst
+    ) {
         TelegramRoundVideoUpload.UploadInfo uploadInfo = upload == null
                 ? null
                 : upload.getUploadInfo(result.getOutputId(), result.getFile());
@@ -988,14 +996,25 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         );
         entry.ttl = options.ttl;
         entry.effectId = options.effectId;
-        delegate.sendMedia(
+        Runnable delegateSender = isFirst
+                ? () -> delegate.sendMedia(
+                        entry,
+                        info,
+                        options.notify,
+                        options.scheduleDate,
+                        options.scheduleRepeatPeriod,
+                        false,
+                        options.stars
+                )
+                : null;
+        return new RoundVideoSequenceQueue.Segment(
                 entry,
                 info,
                 options.notify,
                 options.scheduleDate,
                 options.scheduleRepeatPeriod,
-                false,
-                options.stars
+                options.stars,
+                delegateSender
         );
     }
 

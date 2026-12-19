@@ -151,6 +151,7 @@ android {
                 install 'requests'
                 install 'cryptography==42.0.8'
                 install 'PyYAML'
+                install 'h2'
             }
         }
 

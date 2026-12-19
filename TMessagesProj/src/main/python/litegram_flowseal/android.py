@@ -53,6 +53,7 @@ def _apply_options(options_json):
 def start(port, secret, options_json=None):
     global _thread, _loop, _stop
     stop()
+    _config_mod._refresh_stop.clear()
     ready = threading.Event()
     started = []
     proxy_config.host = "127.0.0.1"

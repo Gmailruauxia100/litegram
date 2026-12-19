@@ -1708,7 +1708,7 @@ public class Theme {
             if (isDark != UNKNOWN) {
                 return isDark == DARK;
             }
-            if ("Dark Blue".equals(name) || "Night".equals(name) || "AMOLED".equals(name) || "Monet Dark".equals(name) || "Monet AMOLED".equals(name)) {
+            if ("Dark Blue".equals(name) || "Night".equals(name) || "AMOLED".equals(name) || "Material Dark".equals(name) || "Monet Dark".equals(name) || "Monet AMOLED".equals(name)) {
                 isDark = DARK;
             } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name) || "Monet Light".equals(name)) {
                 isDark = LIGHT;
@@ -4174,6 +4174,29 @@ public class Theme {
         );
         themes.add(themeInfo);
         themesDict.put("AMOLED", themeInfo);
+
+        themeInfo = new ThemeInfo();
+        themeInfo.name = "Material Dark";
+        themeInfo.assetName = "material_dark.attheme";
+        themeInfo.previewBackgroundColor = 0xff15151d;
+        themeInfo.previewInColor = 0xff23212c;
+        themeInfo.previewOutColor = 0xff363858;
+        themeInfo.sortIndex = 4;
+        themeInfo.setAccentColorOptions(
+                new int[]    { 0xFFBFC0F6, 0xFF8AB4F8, 0xFF81C995, 0xFFF28B82, 0xFFFDD663 },
+                new int[]    { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000 },
+                new int[]    { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000 },
+                new int[]    { 0xFF15151D, 0xFF181C1F, 0xFF141B17, 0xFF1E1618, 0xFF1C1A14 },
+                new int[]    { 0xFF15151D, 0xFF181C1F, 0xFF141B17, 0xFF1E1618, 0xFF1C1A14 },
+                new int[]    { 0xFF15151D, 0xFF181C1F, 0xFF141B17, 0xFF1E1618, 0xFF1C1A14 },
+                new int[]    { 0xFF15151D, 0xFF181C1F, 0xFF141B17, 0xFF1E1618, 0xFF1C1A14 },
+                new int[]    {          0,          1,          2,          3,          4 },
+                new String[] {         "",         "",         "",         "",         "" },
+                new int[]    {          0,          0,          0,          0,          0 },
+                new int[]    {          0,          0,          0,          0,          0 }
+        );
+        themes.add(themeInfo);
+        themesDict.put("Material Dark", currentNightTheme = themeInfo);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             themeInfo = new ThemeInfo();

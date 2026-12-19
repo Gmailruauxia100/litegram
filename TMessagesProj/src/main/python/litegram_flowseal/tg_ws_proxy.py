@@ -402,8 +402,12 @@ async def _run(stop_event: Optional[asyncio.Event] = None):
     cf_worker_pool.reset()
     _client_tasks.clear()
     if proxy_config.h2_enabled:
-        from .cf_h2 import CfH2Pool
-        cf_h2_pool = CfH2Pool()
+        try:
+            from .cf_h2 import CfH2Pool
+            cf_h2_pool = CfH2Pool()
+        except ImportError:
+            log.warning("h2 package unavailable; disabling Cloudflare HTTP/2 media pool")
+            cf_h2_pool = None
 
     user_cf_domains = proxy_config.cfproxy_user_domains
     if user_cf_domains:
