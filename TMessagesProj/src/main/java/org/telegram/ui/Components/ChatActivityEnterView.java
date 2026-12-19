@@ -20737,7 +20737,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         private boolean drawsGoogleIconOnly() {
-            return usesMaterialYouSendStyle() && !isOpen() && !locked && loadingShown <= 0f;
+            return usesMaterialYouSendStyle() && !isOpen() && !locked && !loadingShown && loadingAnimatedShown.get() <= 0f;
         }
 
         public SendButton(Context context, int resId, Theme.ResourcesProvider resourcesProvider, boolean isNewDesignSendButton) {
