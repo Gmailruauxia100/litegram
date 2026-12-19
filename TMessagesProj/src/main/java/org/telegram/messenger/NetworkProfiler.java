@@ -167,7 +167,7 @@ public final class NetworkProfiler {
         Observations current = observations;
         long rttMs = current.ping() != null ? Math.round(current.ping().value()) : 0;
         long transferMs = rttMs > 0
-                ? Math.max(elapsedMs - Math.min(rttMs, elapsedMs / 2), 1)
+                ? Math.max(elapsedMs - Math.min(rttMs, Math.round(elapsedMs * 0.85)), 5)
                 : elapsedMs;
         return bytes * 8.0 / transferMs;
     }

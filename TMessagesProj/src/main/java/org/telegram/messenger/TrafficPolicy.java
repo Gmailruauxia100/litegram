@@ -103,8 +103,8 @@ public final class TrafficPolicy {
         }
         auto = savedMode == null && prefs.getBoolean(PREF_AUTO, true);
         thresholdLiteKbps = Math.max(1, prefs.getInt("litegram_traffic_th_lite", 250));
-        thresholdEcoKbps = Math.max(thresholdLiteKbps, prefs.getInt("litegram_traffic_th_eco", 900));
-        thresholdFullKbps = Math.max(thresholdEcoKbps, prefs.getInt("litegram_traffic_th_full", 3000));
+        thresholdEcoKbps = Math.max(thresholdLiteKbps, prefs.getInt("litegram_traffic_th_eco", 700));
+        thresholdFullKbps = Math.max(thresholdEcoKbps, prefs.getInt("litegram_traffic_th_full", 2000));
         setCurrent(auto ? bandwidth.mode : manual);
         initialized = true;
         NetworkProfiler.getInstance().setListener(this::onNetworkSample);

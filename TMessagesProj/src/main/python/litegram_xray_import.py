@@ -77,8 +77,8 @@ def strip_jsonc(text):
 
 
 def unbase64(value):
-    data = "".join(value.split())
-    return base64.b64decode(data + "=" * (-len(data) % 4), altchars=b"-_", validate=True).decode()
+    data = "".join(value.split()).replace("-", "+").replace("_", "/")
+    return base64.b64decode(data + "=" * (-len(data) % 4), validate=True).decode("utf-8")
 
 
 def stream_settings(q):
@@ -185,7 +185,7 @@ def download(url, user_agent="", hwid=""):
     for _ in range(5):
         if urlsplit(url).scheme.lower() != "https":
             raise ValueError("HTTPS required")
-        headers = {"User-Agent": user_agent or "Litegram/Xray"}
+        headers = {"User-Agent": user_agent or "v2rayNG/1.9.39", "Accept": "application/json, text/plain, */*"}
         if hwid and urlsplit(url).netloc.lower() == origin:
             headers["X-HWID"] = hwid
         with requests.get(url, stream=True, timeout=(8, 15), allow_redirects=False,

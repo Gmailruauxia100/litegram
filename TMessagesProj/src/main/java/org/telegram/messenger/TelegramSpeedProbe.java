@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class TelegramSpeedProbe {
 
     private static final int SAMPLE_BYTES = 128 * 1024;
+    private static final int BURST_SOURCES = 3;
     private static final int MIN_SAMPLE_BYTES = 16 * 1024;
     private static final long REQUEST_TIMEOUT_MS = 8_000;
     private static final long AUTO_INTERVAL_MS = 3 * 60_000;
@@ -94,8 +95,8 @@ public final class TelegramSpeedProbe {
             }
             return;
         }
-        Source source = findSource();
-        if (source == null) {
+        ArrayList<Source> sources = findSources(BURST_SOURCES);
+        if (sources.isEmpty()) {
             nextAutomaticAt = now + MIN_AUTO_INTERVAL_MS;
             if (!automatic) {
                 result = new Result(Status.NO_SAMPLE, 0);
@@ -104,7 +105,7 @@ public final class TelegramSpeedProbe {
         }
         lastStartedAt = now;
         result = new Result(Status.RUNNING, 0);
-        active = new Run(ConnectionsManager.getInstance(account), source, automatic, !automatic);
+        active = new Run(ConnectionsManager.getInstance(account), sources, automatic, !automatic);
         request(active);
     }
 
@@ -123,57 +124,103 @@ public final class TelegramSpeedProbe {
                 ? null : Status.WAITING_FOR_TELEGRAM;
     }
 
-    private Source findSource() {
+    private ArrayList<Source> findSources(int maxCount) {
+        ArrayList<Source> list = new ArrayList<>(maxCount);
+        HashSet<Long> seen = new HashSet<>();
+        int targetDcId = 0;
+
         TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
         if (user != null && user.photo != null && user.photo.photo_big != null && user.photo.photo_id != 0
                 && !undersizedPhotos.contains(user.photo.photo_id)) {
             int dcId = user.photo.dc_id != 0 ? user.photo.dc_id : user.photo.photo_big.dc_id;
             if (dcId > 0) {
-                return new Source(new TLRPC.TL_inputPeerSelf(), user.photo.photo_id, dcId);
+                targetDcId = dcId;
+                seen.add(user.photo.photo_id);
+                list.add(new Source(new TLRPC.TL_inputPeerSelf(), user.photo.photo_id, dcId));
             }
         }
         MessagesController controller = MessagesController.getInstance(account);
         ArrayList<TLRPC.Dialog> dialogs = controller.getAllDialogs();
-        for (int i = 0, limit = Math.min(dialogs.size(), 16); i < limit; i++) {
+        for (int i = 0, limit = Math.min(dialogs.size(), 24); i < limit && list.size() < maxCount; i++) {
             long dialogId = dialogs.get(i).id;
             if (dialogId == 0 || DialogObject.isEncryptedDialog(dialogId)) {
                 continue;
             }
             ImageLocation photo = ImageLocation.getForUserOrChat(account, controller.getUserOrChat(dialogId), ImageLocation.TYPE_BIG);
             if (photo != null && photo.photoPeer != null && photo.photoId != 0 && photo.dc_id > 0
-                    && !undersizedPhotos.contains(photo.photoId)) {
-                return new Source(photo.photoPeer, photo.photoId, photo.dc_id);
+                    && !undersizedPhotos.contains(photo.photoId) && !seen.contains(photo.photoId)) {
+                if (targetDcId == 0) {
+                    targetDcId = photo.dc_id;
+                }
+                if (photo.dc_id == targetDcId) {
+                    seen.add(photo.photoId);
+                    list.add(new Source(photo.photoPeer, photo.photoId, photo.dc_id));
+                }
             }
         }
-        return null;
+        return list;
     }
 
     private void request(Run run) {
-        TLRPC.TL_inputPeerPhotoFileLocation location = new TLRPC.TL_inputPeerPhotoFileLocation();
-        location.peer = run.source.peer();
-        location.photo_id = run.source.photoId();
-        location.big = true;
-        TLRPC.TL_upload_getFile request = new TLRPC.TL_upload_getFile();
-        request.location = location;
-        request.limit = SAMPLE_BYTES;
         long startedAt = SystemClock.elapsedRealtime();
-        AtomicLong sentAt = new AtomicLong(-1);
+        AtomicLong firstSentAt = new AtomicLong(-1);
+        run.startedAt = startedAt;
+        run.firstSentAt = firstSentAt;
+        run.remaining = run.sources.size();
         run.timeout = () -> {
             if (active == run) {
-                run.manager.cancelRequest(run.token, true);
+                cancelTokens(run);
                 finish(run, Status.TIMED_OUT, 0);
             }
         };
-        run.token = run.manager.sendRequest(request, (response, error) -> {
-            long completedAt = SystemClock.elapsedRealtime();
-            long begin = sentAt.get();
-            long elapsed = completedAt - (begin >= 0 ? begin : startedAt);
-            int bytes = response instanceof TLRPC.TL_upload_file file && file.bytes != null ? file.bytes.limit() : -1;
-            handler.post(() -> onResponse(run, bytes, elapsed));
-        }, null, () -> sentAt.compareAndSet(-1, SystemClock.elapsedRealtime()),
-                ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagDoNotWaitFloodWait,
-                run.source.dcId(), ConnectionsManager.ConnectionTypeDownload, true);
+        for (int i = 0; i < run.sources.size(); i++) {
+            Source source = run.sources.get(i);
+            TLRPC.TL_inputPeerPhotoFileLocation location = new TLRPC.TL_inputPeerPhotoFileLocation();
+            location.peer = source.peer();
+            location.photo_id = source.photoId();
+            location.big = true;
+            TLRPC.TL_upload_getFile request = new TLRPC.TL_upload_getFile();
+            request.location = location;
+            request.limit = SAMPLE_BYTES;
+            run.tokens[i] = run.manager.sendRequest(request, (response, error) -> {
+                long completedAt = SystemClock.elapsedRealtime();
+                int bytes = response instanceof TLRPC.TL_upload_file file && file.bytes != null ? file.bytes.limit() : -1;
+                handler.post(() -> onPartResponse(run, source, bytes, completedAt));
+            }, null, () -> firstSentAt.compareAndSet(-1, SystemClock.elapsedRealtime()),
+                    ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagDoNotWaitFloodWait,
+                    source.dcId(), ConnectionsManager.ConnectionTypeDownload, true);
+        }
         handler.postDelayed(run.timeout, REQUEST_TIMEOUT_MS);
+    }
+
+    private void onPartResponse(Run run, Source source, int bytes, long completedAt) {
+        if (active != run) {
+            return;
+        }
+        if (bytes > 0 && bytes <= SAMPLE_BYTES) {
+            run.totalBytes += bytes;
+            run.succeeded++;
+            if (bytes < MIN_SAMPLE_BYTES) {
+                markUndersized(source.photoId());
+            }
+        }
+        if (completedAt > run.lastCompletedAt) {
+            run.lastCompletedAt = completedAt;
+        }
+        run.remaining--;
+        if (run.remaining > 0) {
+            return;
+        }
+        long begin = run.firstSentAt.get();
+        long elapsed = run.lastCompletedAt - (begin >= 0 ? begin : run.startedAt);
+        onResponse(run, run.succeeded > 0 ? run.totalBytes : -1, elapsed);
+    }
+
+    private void markUndersized(long photoId) {
+        if (undersizedPhotos.size() >= 32) {
+            undersizedPhotos.clear();
+        }
+        undersizedPhotos.add(photoId);
     }
 
     private void onResponse(Run run, int bytes, long elapsed) {
@@ -187,21 +234,17 @@ public final class TelegramSpeedProbe {
             finish(run, Status.IDLE, 0);
         } else if (block != null) {
             finish(run, run.automatic ? Status.IDLE : block, 0);
-        } else if (bytes < 0 || bytes > SAMPLE_BYTES || elapsed <= 0) {
+        } else if (bytes < 0 || bytes > SAMPLE_BYTES * BURST_SOURCES || elapsed <= 0) {
             finish(run, Status.UNAVAILABLE, 0);
         } else if (bytes >= MIN_SAMPLE_BYTES) {
             long kbps = Math.max(1, Math.round(profiler.estimateThroughputKbps(bytes, elapsed)));
-            TrafficPolicy.getInstance().logDiagnostic("telegram-file bytes=" + bytes + " elapsed_ms=" + elapsed);
+            TrafficPolicy.getInstance().logDiagnostic("telegram-file count=" + run.succeeded + " bytes=" + bytes + " elapsed_ms=" + elapsed);
             finish(run, Status.READY, kbps);
         } else {
-            if (undersizedPhotos.size() == 16) {
-                undersizedPhotos.clear();
-            }
-            undersizedPhotos.add(run.source.photoId());
             nextAutomaticAt = lastStartedAt + MIN_AUTO_INTERVAL_MS;
-            Source alternate = run.allowAlternateSource ? findSource() : null;
-            if (alternate != null) {
-                // Manual tests can try one more photo. Automatic tests keep a single-source budget.
+            ArrayList<Source> alternate = run.allowAlternateSource ? findSources(BURST_SOURCES) : new ArrayList<>();
+            if (!alternate.isEmpty()) {
+                // Manual tests can try one more batch. Automatic tests keep a single-batch budget.
                 active = new Run(run.manager, alternate, false, false);
                 request(active);
             } else {
@@ -210,10 +253,18 @@ public final class TelegramSpeedProbe {
         }
     }
 
+    private void cancelTokens(Run run) {
+        for (int token : run.tokens) {
+            if (token != 0) {
+                run.manager.cancelRequest(token, true);
+            }
+        }
+    }
+
     private void cancel(Status status) {
         if (active != null) {
             Run run = active;
-            run.manager.cancelRequest(run.token, true);
+            cancelTokens(run);
             finish(run, status, 0);
         }
     }
@@ -228,15 +279,22 @@ public final class TelegramSpeedProbe {
 
     private static final class Run {
         final ConnectionsManager manager;
-        final Source source;
+        final ArrayList<Source> sources;
+        final int[] tokens;
         final boolean automatic;
         final boolean allowAlternateSource;
-        int token;
+        long startedAt;
+        AtomicLong firstSentAt;
+        int remaining;
+        int succeeded;
+        int totalBytes;
+        long lastCompletedAt;
         Runnable timeout;
 
-        Run(ConnectionsManager manager, Source source, boolean automatic, boolean allowAlternateSource) {
+        Run(ConnectionsManager manager, ArrayList<Source> sources, boolean automatic, boolean allowAlternateSource) {
             this.manager = manager;
-            this.source = source;
+            this.sources = sources;
+            this.tokens = new int[sources.size()];
             this.automatic = automatic;
             this.allowAlternateSource = allowAlternateSource;
         }

@@ -32,6 +32,23 @@ def test_full_json_with_multiple_outbounds_is_one_profile():
     assert json.loads(importer.parse(json.dumps(config)))["nodes"] == [{"label": "Xray", "config": config}]
 
 
+def test_standard_base64_with_plus_and_slash():
+    import base64
+    raw = json.dumps({
+        "remarks": "B64 Multi",
+        "outbounds": [
+            {"tag": "proxy", "protocol": "vless", "settings": {"vnext": []}},
+            {"tag": "direct", "protocol": "freedom"},
+        ],
+        "routing": {"rules": [{"type": "field", "domain": ["geosite:cn"], "outboundTag": "direct"}]},
+    })
+    encoded = base64.b64encode(raw.encode("utf-8")).decode("ascii")
+    result = json.loads(importer.parse(encoded))
+    assert len(result["nodes"]) == 1
+    assert len(result["nodes"][0]["config"]["outbounds"]) == 2
+    assert "routing" in result["nodes"][0]["config"]
+
+
 def test_empty_or_unsupported_subscription_rejected():
     with pytest.raises(ValueError):
         importer.parse("unknown://node")
