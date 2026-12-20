@@ -1708,7 +1708,7 @@ public class Theme {
             if (isDark != UNKNOWN) {
                 return isDark == DARK;
             }
-            if ("Dark Blue".equals(name) || "Night".equals(name) || "AMOLED".equals(name) || "Material Dark".equals(name) || "Monet Dark".equals(name) || "Monet AMOLED".equals(name)) {
+            if ("Dark Blue".equals(name) || "Night".equals(name) || "AMOLED".equals(name) || "Material Dark".equals(name) || "Material Dark AMOLED".equals(name) || "Monet Dark".equals(name) || "Monet AMOLED".equals(name)) {
                 isDark = DARK;
             } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name) || "Monet Light".equals(name)) {
                 isDark = LIGHT;
@@ -4197,6 +4197,29 @@ public class Theme {
         );
         themes.add(themeInfo);
         themesDict.put("Material Dark", currentNightTheme = themeInfo);
+
+        themeInfo = new ThemeInfo();
+        themeInfo.name = "Material Dark AMOLED";
+        themeInfo.assetName = "material_dark_amoled.attheme";
+        themeInfo.previewBackgroundColor = 0xff000000;
+        themeInfo.previewInColor = 0xff15151b;
+        themeInfo.previewOutColor = 0xff2b2d47;
+        themeInfo.sortIndex = 5;
+        themeInfo.setAccentColorOptions(
+                new int[]    { 0xFFBFC0F6, 0xFF8AB4F8, 0xFF81C995, 0xFFF28B82, 0xFFFDD663 },
+                new int[]    { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000 },
+                new int[]    { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000 },
+                new int[]    { 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000 },
+                new int[]    { 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000 },
+                new int[]    { 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000 },
+                new int[]    { 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000 },
+                new int[]    {          0,          1,          2,          3,          4 },
+                new String[] {         "",         "",         "",         "",         "" },
+                new int[]    {          0,          0,          0,          0,          0 },
+                new int[]    {          0,          0,          0,          0,          0 }
+        );
+        themes.add(themeInfo);
+        themesDict.put("Material Dark AMOLED", themeInfo);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             themeInfo = new ThemeInfo();
@@ -9394,7 +9417,11 @@ public class Theme {
     }
 
     public static int getCurrentColor(int key) {
-        return currentColors.get(key);
+        int color = currentColors.get(key);
+        if (app.exteraless.appearance.MaterialYouColors.hasAccentOverride()) {
+            return app.exteraless.appearance.MaterialYouColors.overrideAccentColor(key, color);
+        }
+        return color;
     }
 
     public static int getColor(int key) {

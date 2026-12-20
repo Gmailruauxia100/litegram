@@ -29,6 +29,10 @@ public final class MaterialYouColors {
     private static final int KIND_FOREGROUND = 1;
     private static final int KIND_FILLED = 2;
     private static final int KIND_PRESSED = 3;
+    private static final int KIND_OUT_BUBBLE = 4;
+    private static final int KIND_OUT_BUBBLE_SELECTED = 5;
+    private static final int KIND_OUT_SUBTEXT = 6;
+    private static final int KIND_IN_BUBBLE_SELECTED = 7;
 
     private static volatile boolean accentLoaded;
     private static volatile int cachedAccentMode = ACCENT_SYSTEM;
@@ -111,6 +115,11 @@ public final class MaterialYouColors {
         }
     }
 
+    private static boolean isCurrentThemeAmoled() {
+        Theme.ThemeInfo current = Theme.getCurrentTheme();
+        return current != null && current.name != null && current.name.contains("AMOLED");
+    }
+
     public static int resolveSystemAccent(boolean dark, boolean filled) {
         Context ctx = ApplicationLoader.applicationContext;
         if (ctx != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -160,8 +169,30 @@ public final class MaterialYouColors {
         if (alpha == 0) {
             return original;
         }
-        int accent = resolveAccentColor(kind == KIND_FILLED || kind == KIND_PRESSED, kind == KIND_PRESSED);
-        return ColorUtils.setAlphaComponent(accent, alpha);
+        boolean dark = Theme.isCurrentThemeDark();
+        int color;
+        if (kind == KIND_OUT_BUBBLE || kind == KIND_OUT_BUBBLE_SELECTED) {
+            int baseAccent = resolveAccentColor(true, false);
+            if (dark) {
+                int darkBase = isCurrentThemeAmoled() ? 0xFF14141C : 0xFF1B1C26;
+                color = ColorUtils.blendARGB(darkBase, baseAccent, kind == KIND_OUT_BUBBLE_SELECTED ? 0.44f : 0.34f);
+            } else {
+                color = ColorUtils.blendARGB(0xFFFFFFFF, baseAccent, kind == KIND_OUT_BUBBLE_SELECTED ? 0.28f : 0.18f);
+            }
+        } else if (kind == KIND_OUT_SUBTEXT) {
+            int fgAccent = resolveAccentColor(false, false);
+            color = dark
+                    ? ColorUtils.blendARGB(fgAccent, 0xFFFFFFFF, 0.42f)
+                    : ColorUtils.blendARGB(fgAccent, 0xFF000000, 0.22f);
+        } else if (kind == KIND_IN_BUBBLE_SELECTED) {
+            int baseAccent = resolveAccentColor(true, false);
+            color = dark
+                    ? ColorUtils.blendARGB(0xFF1E1E28, baseAccent, 0.26f)
+                    : ColorUtils.blendARGB(0xFFFFFFFF, baseAccent, 0.14f);
+        } else {
+            color = resolveAccentColor(kind == KIND_FILLED || kind == KIND_PRESSED, kind == KIND_PRESSED);
+        }
+        return ColorUtils.setAlphaComponent(color, alpha);
     }
 
     private static SparseIntArray getAccentKeys() {
@@ -173,7 +204,32 @@ public final class MaterialYouColors {
             if (accentKeys != null) {
                 return accentKeys;
             }
-            SparseIntArray table = new SparseIntArray(64);
+            SparseIntArray table = new SparseIntArray(160);
+
+            // Outgoing bubbles & gradients (removes blue-to-purple mismatch)
+            table.put(Theme.key_chat_outBubble, KIND_OUT_BUBBLE);
+            table.put(Theme.key_chat_outBubbleGradient1, KIND_OUT_BUBBLE);
+            table.put(Theme.key_chat_outBubbleGradient2, KIND_OUT_BUBBLE);
+            table.put(Theme.key_chat_outBubbleGradient3, KIND_OUT_BUBBLE);
+            table.put(Theme.key_chat_outBubbleSelected, KIND_OUT_BUBBLE_SELECTED);
+            table.put(Theme.key_chat_inBubbleSelected, KIND_IN_BUBBLE_SELECTED);
+
+            // Outgoing bubble metadata / timestamps / secondary icons
+            table.put(Theme.key_chat_outTimeText, KIND_OUT_SUBTEXT);
+            table.put(Theme.key_chat_outTimeSelectedText, KIND_OUT_SUBTEXT);
+            table.put(Theme.key_chat_outSentClock, KIND_OUT_SUBTEXT);
+            table.put(Theme.key_chat_outViews, KIND_OUT_SUBTEXT);
+            table.put(Theme.key_chat_outMenu, KIND_OUT_SUBTEXT);
+            table.put(Theme.key_chat_outAudioDurationText, KIND_OUT_SUBTEXT);
+            table.put(Theme.key_chat_outAudioDurationSelectedText, KIND_OUT_SUBTEXT);
+            table.put(Theme.key_chat_outContactPhoneText, KIND_OUT_SUBTEXT);
+            table.put(Theme.key_chat_outContactPhoneSelectedText, KIND_OUT_SUBTEXT);
+            table.put(Theme.key_chat_outFileInfoText, KIND_OUT_SUBTEXT);
+            table.put(Theme.key_chat_outReplyMediaMessageText, KIND_OUT_SUBTEXT);
+            table.put(Theme.key_chat_outReplyMediaMessageSelectedText, KIND_OUT_SUBTEXT);
+            table.put(Theme.key_chat_outVenueInfoText, KIND_OUT_SUBTEXT);
+            table.put(Theme.key_chat_outVenueInfoSelectedText, KIND_OUT_SUBTEXT);
+
             // Filled accent surfaces (white icon/text on top)
             table.put(Theme.key_chat_messagePanelVoiceBackground, KIND_FILLED);
             table.put(Theme.key_chat_recordedVoiceBackground, KIND_FILLED);
@@ -184,10 +240,75 @@ public final class MaterialYouColors {
             table.put(Theme.key_chats_actionBackground, KIND_FILLED);
             table.put(Theme.key_chats_actionPressedBackground, KIND_PRESSED);
             table.put(Theme.key_chats_unreadCounter, KIND_FILLED);
+            table.put(Theme.key_chats_archiveBackground, KIND_FILLED);
+            table.put(Theme.key_chat_goDownButtonCounterBackground, KIND_FILLED);
+            table.put(Theme.key_chat_inContactBackground, KIND_FILLED);
+            table.put(Theme.key_chat_outContactBackground, KIND_FILLED);
+            table.put(Theme.key_chat_inLoader, KIND_FILLED);
+            table.put(Theme.key_chat_inLoaderSelected, KIND_PRESSED);
+            table.put(Theme.key_chat_attachGalleryBackground, KIND_FILLED);
+            table.put(Theme.key_chat_msgIvButtonPrimaryInPressed, KIND_PRESSED);
+            table.put(Theme.key_chat_msgIvButtonPrimaryOutPressed, KIND_PRESSED);
+            table.put(Theme.key_avatar_backgroundSaved, KIND_FILLED);
+            table.put(Theme.key_avatar_background2Saved, KIND_PRESSED);
+            table.put(Theme.key_avatar_backgroundArchivedHidden, KIND_FILLED);
+            table.put(Theme.key_checkboxSquareBackground, KIND_FILLED);
+            table.put(Theme.key_dialogRoundCheckBox, KIND_FILLED);
+            table.put(Theme.key_dialogTopBackground, KIND_FILLED);
+            table.put(Theme.key_files_folderIconBackground, KIND_FILLED);
+            table.put(Theme.key_location_placeLocationBackground, KIND_FILLED);
+            table.put(Theme.key_location_sendLocationBackground, KIND_FILLED);
+            table.put(Theme.key_passport_authorizeBackground, KIND_FILLED);
+            table.put(Theme.key_passport_authorizeBackgroundSelected, KIND_PRESSED);
+            table.put(Theme.key_picker_badge, KIND_FILLED);
+            table.put(Theme.key_profile_actionBackground, KIND_FILLED);
+            table.put(Theme.key_profile_actionPressedBackground, KIND_PRESSED);
+            table.put(Theme.key_returnToCallBackground, KIND_FILLED);
             table.put(Theme.key_switchTrackChecked, KIND_FILLED);
             table.put(Theme.key_switch2TrackChecked, KIND_FILLED);
+            table.put(Theme.key_switchTrackBlueChecked, KIND_FILLED);
+            table.put(Theme.key_switchTrackBlueThumbChecked, KIND_PRESSED);
+            table.put(Theme.key_windowBackgroundChecked, KIND_FILLED);
 
-            // Foreground accents (icons, cursors, links, tabs, checks, cancel text)
+            // Foreground accents (pinned bar, reply bar, icons, cursors, links, tabs, seekbars)
+            table.put(Theme.key_chat_topPanelTitle, KIND_FOREGROUND);
+            table.put(Theme.key_chat_topPanelLine, KIND_FOREGROUND);
+            table.put(Theme.key_chat_replyPanelName, KIND_FOREGROUND);
+            table.put(Theme.key_chat_replyPanelLine, KIND_FOREGROUND);
+            table.put(Theme.key_chat_replyPanelIcons, KIND_FOREGROUND);
+            table.put(Theme.key_chat_status, KIND_FOREGROUND);
+            table.put(Theme.key_chat_addContact, KIND_FOREGROUND);
+            table.put(Theme.key_chat_attachActiveTab, KIND_FOREGROUND);
+            table.put(Theme.key_chat_botSwitchToInlineText, KIND_FOREGROUND);
+            table.put(Theme.key_chat_emojiPanelIconSelected, KIND_FOREGROUND);
+            table.put(Theme.key_chat_emojiPanelStickerPackSelectorLine, KIND_FOREGROUND);
+            table.put(Theme.key_chat_fieldOverlayText, KIND_FOREGROUND);
+            table.put(Theme.key_chat_inlineResultIcon, KIND_FOREGROUND);
+            table.put(Theme.key_chat_inAudioTitleText, KIND_FOREGROUND);
+            table.put(Theme.key_chat_inAudioSeekbarSelected, KIND_FOREGROUND);
+            table.put(Theme.key_chat_inContactNameText, KIND_FOREGROUND);
+            table.put(Theme.key_chat_inForwardedNameText, KIND_FOREGROUND);
+            table.put(Theme.key_chat_inInstant, KIND_FOREGROUND);
+            table.put(Theme.key_chat_inInstantSelected, KIND_FOREGROUND);
+            table.put(Theme.key_chat_inPreviewInstantText, KIND_FOREGROUND);
+            table.put(Theme.key_chat_inPreviewLine, KIND_FOREGROUND);
+            table.put(Theme.key_chat_inQuote, KIND_FOREGROUND);
+            table.put(Theme.key_chat_inSiteNameText, KIND_FOREGROUND);
+            table.put(Theme.key_chat_inTextSelectionHighlight, KIND_FOREGROUND);
+            table.put(Theme.key_chat_inViaBotNameText, KIND_FOREGROUND);
+            table.put(Theme.key_chat_inVoiceSeekbarFill, KIND_FOREGROUND);
+            table.put(Theme.key_chat_inVoiceSeekbarSelected, KIND_FOREGROUND);
+            table.put(Theme.key_chat_outAudioSeekbar, KIND_FOREGROUND);
+            table.put(Theme.key_chat_outAudioSeekbarSelected, KIND_FOREGROUND);
+            table.put(Theme.key_chat_outForwardedNameText, KIND_FOREGROUND);
+            table.put(Theme.key_chat_outPreviewLine, KIND_FOREGROUND);
+            table.put(Theme.key_chat_outTextSelectionHighlight, KIND_FOREGROUND);
+            table.put(Theme.key_chat_outViaBotNameText, KIND_FOREGROUND);
+            table.put(Theme.key_chat_outVoiceSeekbar, KIND_FOREGROUND);
+            table.put(Theme.key_chat_outVoiceSeekbarSelected, KIND_FOREGROUND);
+            table.put(Theme.key_chat_linkSelectBackground, KIND_FOREGROUND);
+            table.put(Theme.key_chat_selectedBackground, KIND_FOREGROUND);
+            table.put(Theme.key_chat_textSelectBackground, KIND_FOREGROUND);
             table.put(Theme.key_chat_messagePanelSend, KIND_FOREGROUND);
             table.put(Theme.key_chat_recordedVoiceProgress, KIND_FOREGROUND);
             table.put(Theme.key_chat_recordedVoicePlayPause, KIND_FOREGROUND);
@@ -195,10 +316,26 @@ public final class MaterialYouColors {
             table.put(Theme.key_chat_TextSelectionCursor, KIND_FOREGROUND);
             table.put(Theme.key_chat_recordVoiceCancel, KIND_FOREGROUND);
             table.put(Theme.key_chat_messagePanelCancelInlineBot, KIND_FOREGROUND);
+            table.put(Theme.key_chats_actionMessage, KIND_FOREGROUND);
             table.put(Theme.key_chats_onlineCircle, KIND_FOREGROUND);
             table.put(Theme.key_chats_verifiedBackground, KIND_FOREGROUND);
             table.put(Theme.key_chats_sentCheck, KIND_FOREGROUND);
             table.put(Theme.key_chats_sentReadCheck, KIND_FOREGROUND);
+            table.put(Theme.key_contextProgressOuter1, KIND_FOREGROUND);
+            table.put(Theme.key_dialogLineProgress, KIND_FOREGROUND);
+            table.put(Theme.key_dialog_liveLocationProgress, KIND_FOREGROUND);
+            table.put(Theme.key_fastScrollActive, KIND_FOREGROUND);
+            table.put(Theme.key_featuredStickers_addedIcon, KIND_FOREGROUND);
+            table.put(Theme.key_groupcreate_cursor, KIND_FOREGROUND);
+            table.put(Theme.key_inappPlayerPlayPause, KIND_FOREGROUND);
+            table.put(Theme.key_location_liveLocationProgress, KIND_FOREGROUND);
+            table.put(Theme.key_picker_enabledButton, KIND_FOREGROUND);
+            table.put(Theme.key_profile_creatorIcon, KIND_FOREGROUND);
+            table.put(Theme.key_sharedMedia_startStopLoadIcon, KIND_FOREGROUND);
+            table.put(Theme.key_switchTrackBlueSelector, KIND_FOREGROUND);
+            table.put(Theme.key_switchTrackBlueSelectorChecked, KIND_FOREGROUND);
+            table.put(Theme.key_undo_cancelColor, KIND_FOREGROUND);
+            table.put(Theme.key_windowBackgroundWhiteLinkSelection, KIND_FOREGROUND);
             table.put(Theme.key_windowBackgroundWhiteBlueText, KIND_FOREGROUND);
             table.put(Theme.key_windowBackgroundWhiteBlueText2, KIND_FOREGROUND);
             table.put(Theme.key_windowBackgroundWhiteBlueText3, KIND_FOREGROUND);
@@ -248,6 +385,9 @@ public final class MaterialYouColors {
     }
 
     public static int surfaceContainer(Theme.ResourcesProvider provider) {
+        if (isCurrentThemeAmoled()) {
+            return 0xFF1A1B22;
+        }
         int surface = Theme.getColor(Theme.key_windowBackgroundWhite, provider);
         int fallback = ColorUtils.calculateLuminance(surface) < 0.25
                 ? ColorUtils.blendARGB(ColorUtils.setAlphaComponent(surface, 255), 0xFF3A424D, 0.35f)
@@ -256,6 +396,9 @@ public final class MaterialYouColors {
     }
 
     public static int chatInputPanel(Theme.ResourcesProvider provider) {
+        if (isCurrentThemeAmoled()) {
+            return 0xFF16161C;
+        }
         int panel = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_messagePanelBackground, provider), 255);
         int fallback = ColorUtils.calculateLuminance(panel) < 0.25
                 ? ColorUtils.blendARGB(panel, 0xFF3E3F4A, 0.35f)
@@ -264,6 +407,9 @@ public final class MaterialYouColors {
     }
 
     public static int chatInputContainer(Theme.ResourcesProvider provider) {
+        if (isCurrentThemeAmoled()) {
+            return 0xFF0A0A0E;
+        }
         int panel = chatInputPanel(provider);
         int fallback = ColorUtils.calculateLuminance(panel) > 0.4
                 ? ColorUtils.blendARGB(panel, 0xFFFFFFFF, 0.65f)
