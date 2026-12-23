@@ -106,4 +106,5 @@
     <string name="LgAppearanceSection">Make it yours</string>
     <string name="LgMaterialAccentSubtitle">System Material You or custom accent</string>
     <string name="LgAppearanceSubtitle">Theme, cards, avatars and navigation</string>
+    <string name="LgEditProfile">Edit profile</string>
 </resources>

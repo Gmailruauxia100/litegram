@@ -7,6 +7,7 @@ import android.content.Context;
 import android.graphics.BlendMode;
 import android.graphics.BlendModeColorFilter;
 import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.RippleDrawable;
@@ -50,6 +51,23 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
     private @Nullable ImageView loadingIndicatorView;
     private CircularProgressDrawable loadingIndicatorDrawable;
     private Theme.ResourcesProvider resourcesProvider;
+    private Paint m3CirclePaint;
+
+    private static boolean isM3Style() {
+        return app.exteraless.appearance.M3ListItems.enabled();
+    }
+
+    private int resolveM3FillColor() {
+        int baseAccent = app.exteraless.appearance.MaterialYouColors.hasAccentOverride()
+                ? app.exteraless.appearance.MaterialYouColors.resolveAccentColor(false, false)
+                : app.exteraless.appearance.MaterialYouColors.primaryContainer(resourcesProvider);
+        return androidx.core.graphics.ColorUtils.blendARGB(baseAccent, 0xFFFFFFFF, 0.22f);
+    }
+
+    private int resolveM3IconColor() {
+        return androidx.core.graphics.ColorUtils.calculateLuminance(resolveM3FillColor()) > 0.35
+                ? 0xFF101528 : 0xFFFFFFFF;
+    }
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
@@ -59,7 +77,19 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
 
     @Override
     public void draw(@NonNull Canvas canvas) {
-        backgroundDrawable.draw(canvas);
+        if (isM3Style()) {
+            if (m3CirclePaint == null) {
+                m3CirclePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            }
+            m3CirclePaint.setColor(resolveM3FillColor());
+            float pad = dp(CLICK_ZONE_MARGIN);
+            float r = Math.min(getWidth() - pad * 2f, getHeight() - pad * 2f) / 2f;
+            if (r > 0) {
+                canvas.drawCircle(getWidth() / 2f, getHeight() / 2f, r, m3CirclePaint);
+            }
+        } else {
+            backgroundDrawable.draw(canvas);
+        }
         super.draw(canvas);
     }
 
@@ -173,9 +203,9 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
     ) {
         ChatActivityBlurredRoundButton button;
 
-        final int color = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
         button = new ChatActivityBlurredRoundButton(context);
         button.resourcesProvider = resourcesProvider;
+        final int color = isM3Style() ? button.resolveM3IconColor() : Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
         button.setBlurredBackgroundDrawable(factory.create(button, colorProvider));
         button.setIconColor(color);
         int rad = dp(22);
@@ -195,9 +225,9 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
     ) {
         ChatActivityBlurredRoundButton button;
 
-        final int color = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
         button = new ChatActivityBlurredRoundButton(context);
         button.resourcesProvider = resourcesProvider;
+        final int color = isM3Style() ? button.resolveM3IconColor() : Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
         button.setBlurredBackgroundDrawable(factory.create(button, colorProvider));
         button.setIcon(res, iconSize);
         button.setIconColor(color);
@@ -215,7 +245,7 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
             invalidate();
         }
 
-        final int color = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
+        final int color = isM3Style() ? resolveM3IconColor() : Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
         if (imageView != null && color != appliedIconColor) {
             setIconColor(color);
         }

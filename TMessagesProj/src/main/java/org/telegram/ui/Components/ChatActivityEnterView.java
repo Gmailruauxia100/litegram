@@ -3897,7 +3897,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         left = dp(10);
                     }
                     googlePillRect.set(left, dp(2), getWidth() - dp(4), getHeight() - dp(2));
-                    float r = dp(20);
+                    float r = dp(22);
                     canvas.drawRoundRect(googlePillRect, r, r, googlePillPaint);
                 }
                 super.dispatchDraw(canvas);
@@ -20746,7 +20746,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         private boolean drawsGoogleIconOnly() {
-            return usesMaterialYouSendStyle() && !isOpen() && !locked && !loadingShown && loadingAnimatedShown.get() <= 0f;
+            return false;
         }
 
         public SendButton(Context context, int resId, Theme.ResourcesProvider resourcesProvider, boolean isNewDesignSendButton) {

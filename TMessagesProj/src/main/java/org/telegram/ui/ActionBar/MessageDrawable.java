@@ -348,6 +348,11 @@ public class MessageDrawable extends Drawable {
         return shadowDrawable;
     }
 
+    private static int effectiveBubbleRadiusDp() {
+        int r = SharedConfig.bubbleRadius;
+        return (app.exteraless.appearance.M3ListItems.enabled() && r >= 14) ? Math.max(r, 20) : r;
+    }
+
     public Drawable getBackgroundDrawable() {
         int newRad;
         if (overrideRoundRadius != 0) {
@@ -355,7 +360,7 @@ public class MessageDrawable extends Drawable {
         } else if (overrideRounding > 0) {
             newRad = 0;
         } else {
-            newRad = dp(SharedConfig.bubbleRadius);
+            newRad = dp(effectiveBubbleRadiusDp());
         }
         int idx;
         if (isTopNear && isBottomNear) {
@@ -482,7 +487,7 @@ public class MessageDrawable extends Drawable {
         if (gradientShader == null && !isSelected && crossfadeFromDrawable == null) {
             return null;
         }
-        int newRad = dp(SharedConfig.bubbleRadius);
+        int newRad = dp(effectiveBubbleRadiusDp());
         int idx;
         if (isTopNear && isBottomNear) {
             idx = 3;
@@ -609,14 +614,16 @@ public class MessageDrawable extends Drawable {
             rad = overrideRoundRadius;
             nearRad = overrideRoundRadius;
         } else if (overrideRounding > 0) {
-            rad = AndroidUtilities.lerp(dp(SharedConfig.bubbleRadius), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
-            nearRad = AndroidUtilities.lerp(dp(Math.min(6, SharedConfig.bubbleRadius)), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            int rDp = effectiveBubbleRadiusDp();
+            rad = AndroidUtilities.lerp(dp(rDp), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            nearRad = AndroidUtilities.lerp(dp(Math.min(5, rDp)), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
         } else if (currentType == TYPE_PREVIEW) {
             rad = dp(6);
             nearRad = dp(6);
         } else {
-            rad = dp(SharedConfig.bubbleRadius);
-            nearRad = dp(Math.min(6, SharedConfig.bubbleRadius));
+            int rDp = effectiveBubbleRadiusDp();
+            rad = dp(rDp);
+            nearRad = dp(Math.min(app.exteraless.appearance.M3ListItems.enabled() ? 5 : 6, rDp));
         }
         int smallRad = dp(6);
 
@@ -672,14 +679,16 @@ public class MessageDrawable extends Drawable {
             rad = overrideRoundRadius;
             nearRad = overrideRoundRadius;
         } else if (overrideRounding > 0) {
-            rad = AndroidUtilities.lerp(dp(SharedConfig.bubbleRadius), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
-            nearRad = AndroidUtilities.lerp(dp(Math.min(6, SharedConfig.bubbleRadius)), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            int rDp = effectiveBubbleRadiusDp();
+            rad = AndroidUtilities.lerp(dp(rDp), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
+            nearRad = AndroidUtilities.lerp(dp(Math.min(5, rDp)), Math.min(bounds.width(), bounds.height()) / 2, overrideRounding);
         } else if (currentType == TYPE_PREVIEW) {
             rad = dp(6);
             nearRad = dp(6);
         } else {
-            rad = dp(SharedConfig.bubbleRadius);
-            nearRad = dp(Math.min(6, SharedConfig.bubbleRadius));
+            int rDp = effectiveBubbleRadiusDp();
+            rad = dp(rDp);
+            nearRad = dp(Math.min(app.exteraless.appearance.M3ListItems.enabled() ? 5 : 6, rDp));
         }
         int smallRad = dp(6);
         int top = Math.max(bounds.top, 0);

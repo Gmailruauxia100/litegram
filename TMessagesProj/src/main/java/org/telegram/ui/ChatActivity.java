@@ -13166,15 +13166,27 @@ public class ChatActivity extends BaseFragment implements
 
         pinnedListButton = new ImageView(getContext());
         pinnedListButton.setImageResource(R.drawable.msg_pinnedlist);
-        ThemeBind.colorFilter(pinnedListButton, Theme.key_chat_topPanelClose, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
         pinnedListButton.setScaleType(ImageView.ScaleType.CENTER);
         pinnedListButton.setContentDescription(LocaleController.getString(R.string.AccPinnedMessagesList));
         pinnedListButton.setVisibility(View.INVISIBLE);
         pinnedListButton.setAlpha(0.0f);
         pinnedListButton.setScaleX(0.4f);
         pinnedListButton.setScaleY(0.4f);
-        ThemeBind.selectorBackground(pinnedListButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerClose) & 0x19ffffff), null, ThemeBind.alpha(Theme.key_inappPlayerClose, 0x19), getResourceProvider());
-        pinnedMessageView.addView(pinnedListButton, LayoutHelper.createFrame(36, 48, Gravity.RIGHT | Gravity.TOP, 0, 0, 7, 0));
+        if (app.exteraless.appearance.ChatHeaderUiHelper.isMaterial3ChatHeaderStyle()) {
+            int baseAccent = app.exteraless.appearance.MaterialYouColors.hasAccentOverride()
+                    ? app.exteraless.appearance.MaterialYouColors.resolveAccentColor(false, false)
+                    : app.exteraless.appearance.MaterialYouColors.primaryContainer(getResourceProvider());
+            int circleColor = ColorUtils.blendARGB(baseAccent, 0xFFFFFFFF, 0.25f);
+            int iconColor = ColorUtils.calculateLuminance(circleColor) > 0.35 ? 0xFF101528 : 0xFFFFFFFF;
+            pinnedListButton.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN);
+            pinnedListButton.setBackground(Theme.createSimpleSelectorCircleDrawable(
+                    AndroidUtilities.dp(34), circleColor, ColorUtils.blendARGB(circleColor, 0xFF000000, 0.14f)));
+            pinnedMessageView.addView(pinnedListButton, LayoutHelper.createFrame(34, 34, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 8, 0));
+        } else {
+            ThemeBind.colorFilter(pinnedListButton, Theme.key_chat_topPanelClose, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
+            ThemeBind.selectorBackground(pinnedListButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerClose) & 0x19ffffff), null, ThemeBind.alpha(Theme.key_inappPlayerClose, 0x19), getResourceProvider());
+            pinnedMessageView.addView(pinnedListButton, LayoutHelper.createFrame(36, 48, Gravity.RIGHT | Gravity.TOP, 0, 0, 7, 0));
+        }
         pinnedListButton.setOnClickListener(v -> openPinnedMessagesList(false));
 
         closePinned = new ImageView(getContext());

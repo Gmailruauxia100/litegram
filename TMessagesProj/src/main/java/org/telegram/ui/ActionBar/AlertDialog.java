@@ -361,7 +361,10 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
         this.resourcesProvider = resourcesProvider;
 
         progressViewStyle = progressStyle;
-        backgroundColor = getThemedColor(backgroundColorKey = Theme.key_dialogBackground);
+        backgroundColorKey = Theme.key_dialogBackground;
+        backgroundColor = app.exteraless.appearance.M3ListItems.enabled()
+                ? app.exteraless.appearance.MaterialYouColors.surfaceContainer(resourcesProvider)
+                : getThemedColor(backgroundColorKey);
         final boolean isDark = AndroidUtilities.computePerceivedBrightness(backgroundColor) < 0.721f;
         blurredNativeBackground = supportsNativeBlur() && progressViewStyle == ALERT_TYPE_MESSAGE;
         blurredBackground = (blurredNativeBackground || !supportsNativeBlur() && SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_HIGH && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR)) && isDark;
@@ -646,7 +649,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                             (getHeight() + h) / 2f
                     );
                 } else {
-                    r = dp(20);
+                    r = app.exteraless.appearance.M3ListItems.enabled() ? dp(28) : dp(20);
                     AndroidUtilities.rectTmp.set(getPaddingLeft(), getPaddingTop(), getMeasuredWidth() - getPaddingRight(), getMeasuredHeight() - getPaddingBottom());
                 }
 
@@ -819,7 +822,8 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 containerView.setPadding(0, 0, 0, 0);
                 containerView.setBackground(shadowDrawable);
 
-                containerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), dp(20)));
+                containerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8),
+                        app.exteraless.appearance.M3ListItems.enabled() ? dp(28) : dp(20)));
                 containerView.setClipToOutline(true);
 
                 drawBackground = false;

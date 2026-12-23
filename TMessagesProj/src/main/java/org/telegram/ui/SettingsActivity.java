@@ -212,6 +212,16 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private TextView titleView;
     private TextView subtitleView;
     private TextView versionView;
+    private boolean m3HeroEnabled;
+    private TextView m3HeaderTitleView;
+    private LinearLayout m3HeroCard;
+    private BackupImageView m3HeroAvatarView;
+    private FrameLayout m3HeroCameraBadge;
+    private TextView m3HeroNameView;
+    private TextView m3HeroHandleView;
+    private TextView m3HeroPhoneView;
+    private TextView m3EditProfileButton;
+    private TextView m3QrCodeButton;
     public boolean hasMainTabs;
 
     private View navigationBar;
@@ -523,6 +533,112 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         subtitleView.setEllipsize(TextUtils.TruncateAt.END);
         topView.addView(subtitleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 168 - 12, 0, 0));
 
+        m3HeroEnabled = app.exteraless.appearance.M3ListItems.enabled();
+        if (m3HeroEnabled) {
+            avatarTouchView.setVisibility(View.GONE);
+            avatarGooey.setVisibility(View.GONE);
+            cameraButton.setVisibility(View.GONE);
+            titleView.setVisibility(View.GONE);
+            subtitleView.setVisibility(View.GONE);
+
+            LinearLayout m3TopContainer = new LinearLayout(context);
+            m3TopContainer.setOrientation(LinearLayout.VERTICAL);
+
+            m3HeaderTitleView = new TextView(context);
+            m3HeaderTitleView.setText(getString(R.string.Settings));
+            m3HeaderTitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 32);
+            m3HeaderTitleView.setTypeface(AndroidUtilities.regular());
+            m3TopContainer.addView(m3HeaderTitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 20, 34, 20, 16));
+
+            m3HeroCard = new LinearLayout(context);
+            m3HeroCard.setOrientation(LinearLayout.VERTICAL);
+            m3HeroCard.setPadding(dp(20), dp(20), dp(20), dp(20));
+
+            LinearLayout profileRow = new LinearLayout(context);
+            profileRow.setOrientation(LinearLayout.HORIZONTAL);
+            profileRow.setGravity(Gravity.CENTER_VERTICAL);
+
+            FrameLayout avatarHolder = new FrameLayout(context);
+            m3HeroAvatarView = new BackupImageView(context);
+            m3HeroAvatarView.setRoundRadius(dp(36));
+            avatarHolder.addView(m3HeroAvatarView, LayoutHelper.createFrame(72, 72, Gravity.LEFT | Gravity.TOP));
+
+            m3HeroCameraBadge = new FrameLayout(context);
+            ImageView badgeCam = new ImageView(context);
+            badgeCam.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            badgeCam.setImageResource(R.drawable.filled_premium_camera);
+            badgeCam.setColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN);
+            m3HeroCameraBadge.addView(badgeCam, LayoutHelper.createFrame(14, 14, Gravity.CENTER));
+            avatarHolder.addView(m3HeroCameraBadge, LayoutHelper.createFrame(26, 26, Gravity.RIGHT | Gravity.BOTTOM));
+            ScaleStateListAnimator.apply(avatarHolder);
+            avatarHolder.setOnClickListener(v -> avatarTouchView.performClick());
+            profileRow.addView(avatarHolder, LayoutHelper.createLinear(76, 76, Gravity.CENTER_VERTICAL));
+
+            LinearLayout infoCol = new LinearLayout(context);
+            infoCol.setOrientation(LinearLayout.VERTICAL);
+
+            m3HeroNameView = new TextView(context);
+            m3HeroNameView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 21);
+            m3HeroNameView.setTypeface(AndroidUtilities.bold());
+            m3HeroNameView.setTextColor(0xFFFFFFFF);
+            m3HeroNameView.setSingleLine(true);
+            m3HeroNameView.setEllipsize(TextUtils.TruncateAt.END);
+            infoCol.addView(m3HeroNameView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+            m3HeroHandleView = new TextView(context);
+            m3HeroHandleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            m3HeroHandleView.setTypeface(AndroidUtilities.regular());
+            m3HeroHandleView.setTextColor(0xDDFFFFFF);
+            m3HeroHandleView.setSingleLine(true);
+            m3HeroHandleView.setEllipsize(TextUtils.TruncateAt.END);
+            infoCol.addView(m3HeroHandleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
+
+            m3HeroPhoneView = new TextView(context);
+            m3HeroPhoneView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            m3HeroPhoneView.setTypeface(AndroidUtilities.regular());
+            m3HeroPhoneView.setTextColor(0xCCFFFFFF);
+            m3HeroPhoneView.setSingleLine(true);
+            m3HeroPhoneView.setEllipsize(TextUtils.TruncateAt.END);
+            infoCol.addView(m3HeroPhoneView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
+
+            profileRow.addView(infoCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, Gravity.CENTER_VERTICAL, 16, 0, 0, 0));
+            m3HeroCard.addView(profileRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+            LinearLayout buttonsRow = new LinearLayout(context);
+            buttonsRow.setOrientation(LinearLayout.HORIZONTAL);
+
+            m3EditProfileButton = new TextView(context);
+            m3EditProfileButton.setText(getString(R.string.LgEditProfile));
+            m3EditProfileButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            m3EditProfileButton.setTypeface(AndroidUtilities.bold());
+            m3EditProfileButton.setGravity(Gravity.CENTER);
+            m3EditProfileButton.setSingleLine(true);
+            m3EditProfileButton.setEllipsize(TextUtils.TruncateAt.END);
+            ScaleStateListAnimator.apply(m3EditProfileButton);
+            m3EditProfileButton.setOnClickListener(v -> presentSettingFragment(new UserInfoActivity()));
+            buttonsRow.addView(m3EditProfileButton, LayoutHelper.createLinear(0, 44, 1f, 0, 0, 5, 0));
+
+            m3QrCodeButton = new TextView(context);
+            m3QrCodeButton.setText(getString(R.string.QrCode));
+            m3QrCodeButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            m3QrCodeButton.setTypeface(AndroidUtilities.bold());
+            m3QrCodeButton.setGravity(Gravity.CENTER);
+            m3QrCodeButton.setSingleLine(true);
+            m3QrCodeButton.setEllipsize(TextUtils.TruncateAt.END);
+            ScaleStateListAnimator.apply(m3QrCodeButton);
+            m3QrCodeButton.setOnClickListener(v -> {
+                final Bundle args = new Bundle();
+                args.putLong("user_id", getUserConfig().getClientUserId());
+                args.putBoolean(QrShareActivity.ARG_IMMEDIATE, true);
+                presentFragment(new QrShareActivity(args));
+            });
+            buttonsRow.addView(m3QrCodeButton, LayoutHelper.createLinear(0, 44, 1f, 5, 0, 0, 0));
+
+            m3HeroCard.addView(buttonsRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 18, 0, 0));
+            m3TopContainer.addView(m3HeroCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 12, 0, 12, 6));
+            topView.addView(m3TopContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+        }
+
         versionView = new TextView(context);
         versionView.setTypeface(AndroidUtilities.regular());
         versionView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -622,6 +738,29 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
         subtitleView.setText(sb);
 
+        if (m3HeroAvatarView != null) {
+            m3HeroAvatarView.setImage(null, null, ImageLocation.getForUserOrChat(currentAccount, user, ImageLocation.TYPE_BIG), "90_90", ImageLocation.getForUserOrChat(currentAccount, user, ImageLocation.TYPE_SMALL), "50_50", avatarDrawable, user);
+        }
+        if (m3HeroNameView != null) {
+            m3HeroNameView.setText(UserObject.getUserName(user));
+        }
+        if (m3HeroHandleView != null) {
+            if (username != null) {
+                m3HeroHandleView.setText("@" + username);
+                m3HeroHandleView.setVisibility(View.VISIBLE);
+            } else {
+                m3HeroHandleView.setVisibility(View.GONE);
+            }
+        }
+        if (m3HeroPhoneView != null) {
+            if (!NekoConfig.hidePhone.Bool() && user != null && !TextUtils.isEmpty(user.phone)) {
+                m3HeroPhoneView.setText(PhoneFormat.getInstance().format("+" + user.phone));
+                m3HeroPhoneView.setVisibility(View.VISIBLE);
+            } else {
+                m3HeroPhoneView.setVisibility(View.GONE);
+            }
+        }
+
         versionView.setText(getVersionName());
     }
 
@@ -632,6 +771,37 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         titleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         subtitleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
         searchItem.updateColor();
+
+        if (m3HeroEnabled) {
+            if (m3HeaderTitleView != null) {
+                m3HeaderTitleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            }
+            int baseAccent = app.exteraless.appearance.MaterialYouColors.hasAccentOverride()
+                    ? app.exteraless.appearance.MaterialYouColors.resolveAccentColor(true, true)
+                    : 0xFF2855D6;
+            int cardColor = androidx.core.graphics.ColorUtils.calculateLuminance(baseAccent) > 0.28
+                    ? androidx.core.graphics.ColorUtils.blendARGB(baseAccent, 0xFF0E1428, 0.52f)
+                    : baseAccent;
+            int lightPillColor = androidx.core.graphics.ColorUtils.blendARGB(baseAccent, 0xFFFFFFFF, 0.72f);
+            int darkPillColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
+                    androidx.core.graphics.ColorUtils.blendARGB(cardColor, 0xFF000000, 0.45f), 205);
+            if (m3HeroCard != null) {
+                m3HeroCard.setBackground(Theme.createRoundRectDrawable(dp(28), cardColor));
+            }
+            if (m3EditProfileButton != null) {
+                m3EditProfileButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(
+                        dp(22), lightPillColor, androidx.core.graphics.ColorUtils.blendARGB(lightPillColor, 0xFF000000, 0.12f)));
+                m3EditProfileButton.setTextColor(0xFF0E1530);
+            }
+            if (m3QrCodeButton != null) {
+                m3QrCodeButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(
+                        dp(22), darkPillColor, androidx.core.graphics.ColorUtils.blendARGB(darkPillColor, 0xFFFFFFFF, 0.14f)));
+                m3QrCodeButton.setTextColor(0xFFFFFFFF);
+            }
+            if (m3HeroCameraBadge != null) {
+                m3HeroCameraBadge.setBackground(Theme.createCircleDrawable(dp(26), darkPillColor));
+            }
+        }
 
         final int navigationBarColor = getThemedColor(Theme.key_windowBackgroundWhite);
         if (navigationBar.getBackground() == null || navigationBarColor != lastNavigationBarColor) {
@@ -711,7 +881,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
      * scrolls it up, as the profile does with its collapsing header.
      */
     private void updateAvatarHide() {
-        if (avatarGooey == null || avatarContainer == null) {
+        if (m3HeroEnabled || avatarGooey == null || avatarContainer == null) {
             return;
         }
         float y = avatarTouchView.getHeight() / 2f;
@@ -768,7 +938,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     /** The list does not stop with the avatar half hidden: it scrolls on to the shown or the hidden avatar. */
     private void snapAvatarHide() {
-        if (avatarGooey == null || searchItem != null && searchItem.isSearchFieldVisible2() || avatarHideShown <= 0 || avatarHideShown >= 1) {
+        if (m3HeroEnabled || avatarGooey == null || searchItem != null && searchItem.isSearchFieldVisible2() || avatarHideShown <= 0 || avatarHideShown >= 1) {
             return;
         }
         if (avatarHideShown >= 0.5f) {
@@ -805,7 +975,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             return;
         }
 
-        items.add(UItem.asCustomShadow(topView, 200 - 12));
+        items.add(UItem.asCustomShadow(topView, m3HeroEnabled ? 276 : (200 - 12)));
 
         accountNumbers.clear();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {

@@ -106,4 +106,5 @@
     <string name="LgAppearanceSection">Оформление</string>
     <string name="LgMaterialAccentSubtitle">Системный Material You или свой цвет</string>
     <string name="LgAppearanceSubtitle">Темы, карточки, аватарки и навигация</string>
+    <string name="LgEditProfile">Изменить профиль</string>
 </resources>
