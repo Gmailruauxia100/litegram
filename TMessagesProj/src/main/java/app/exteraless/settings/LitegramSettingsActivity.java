@@ -70,6 +70,8 @@ public class LitegramSettingsActivity extends BaseFragment {
     private final Page page;
     private AboutHeaderCell header;
     private UniversalRecyclerView list;
+    private View statusBarScrim;
+    private View actionBarBackdrop;
 
     public LitegramSettingsActivity() { this(Page.HOME); }
 
@@ -143,7 +145,6 @@ public class LitegramSettingsActivity extends BaseFragment {
         });
         list = new UniversalRecyclerView(this, this::fill, this::click, null);
         list.setSections();
-        list.setSectionsDrawBackground(true);
         if (page != Page.HOME) {
             actionBar.setCastShadows(false);
             ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundGray, getResourceProvider());
@@ -152,9 +153,41 @@ public class LitegramSettingsActivity extends BaseFragment {
         ThemeBind.backgroundColor(root, Theme.key_windowBackgroundGray, getResourceProvider());
         root.addView(list, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         if (page == Page.HOME) {
+            actionBarBackdrop = new View(context);
+            ThemeBind.backgroundColor(actionBarBackdrop, Theme.key_windowBackgroundGray, getResourceProvider());
+            actionBarBackdrop.setAlpha(0f);
+            root.addView(actionBarBackdrop, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+            statusBarScrim = new View(context);
+            ThemeBind.backgroundColor(statusBarScrim, Theme.key_windowBackgroundGray, getResourceProvider());
+            root.addView(statusBarScrim, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
             root.addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+            list.addOnScrollListener(new androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+                @Override
+                public void onScrolled(@androidx.annotation.NonNull androidx.recyclerview.widget.RecyclerView recyclerView, int dx, int dy) {
+                    updateHomeActionBarBackdrop();
+                }
+            });
         }
         return fragmentView = root;
+    }
+
+    private void updateHomeActionBarBackdrop() {
+        if (page != Page.HOME || list == null || actionBarBackdrop == null) return;
+        float progress = 1f;
+        if (list.getChildCount() > 0) {
+            View first = list.getChildAt(0);
+            int pos = list.getChildAdapterPosition(first);
+            if (pos == 0) {
+                float range = Math.max(1f, first.getHeight() * 0.6f);
+                progress = Math.max(0f, Math.min(1f, (list.getPaddingTop() - first.getTop()) / range));
+            }
+        } else {
+            progress = 0f;
+        }
+        actionBarBackdrop.setAlpha(progress);
+        if (actionBar.getTitleTextView() != null) {
+            actionBar.getTitleTextView().setAlpha(progress);
+        }
     }
 
     @Override
@@ -167,6 +200,14 @@ public class LitegramSettingsActivity extends BaseFragment {
         if (list != null) {
             list.setPadding(left, page == Page.HOME ? top : 0, right, bottom);
             list.setClipToPadding(false);
+        }
+        if (statusBarScrim != null && statusBarScrim.getLayoutParams() != null) {
+            statusBarScrim.getLayoutParams().height = top;
+            statusBarScrim.requestLayout();
+        }
+        if (actionBarBackdrop != null && actionBarBackdrop.getLayoutParams() != null) {
+            actionBarBackdrop.getLayoutParams().height = top + ActionBar.getCurrentActionBarHeight();
+            actionBarBackdrop.requestLayout();
         }
     }
 
@@ -239,7 +280,7 @@ public class LitegramSettingsActivity extends BaseFragment {
         adapter.whiteSectionStart();
         items.add(SettingsActivity.SettingCell.Factory.of(
                 MATERIAL_ACCENT, 0xFF5CD68D, 0xFF42C075, R.drawable.settings_chat,
-                getString(R.string.LgMaterialAccent), getString(R.string.LgMaterialAccentSubtitle), currentAccentLabel()));
+                getString(R.string.LgMaterialAccent), currentAccentLabel()));
         items.add(SettingsActivity.SettingCell.Factory.of(
                 APPEARANCE, 0xFF5CD68D, 0xFF42C075, R.drawable.filled_profile_settings,
                 getString(R.string.OpenExteraAppearance), getString(R.string.LgAppearanceSubtitle)));

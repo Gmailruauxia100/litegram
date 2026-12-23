@@ -3512,6 +3512,12 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             if (emptyView != null) {
                 setVisibility(VISIBLE);
             }
+        } else if (sectionsItemDecoration != null && drawBackground) {
+            hideIfEmpty = false;
+            if (emptyView != null) {
+                setVisibility(VISIBLE);
+            }
+            invalidate();
         }
     }
 
@@ -3545,7 +3551,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (isSectionView == null || isViewTypeSection == null || drawSectionBackground == null) {
             return;
         }
-        if (!legacySections) {
+        boolean useSegmentedM3 = segmentedSectionsEnabled && app.exteraless.appearance.M3ListItems.enabled();
+        if (!legacySections && !useSegmentedM3) {
             bitmapSectionsItemDecoration = new BitmapSectionsItemDecoration(
                     this,
                     isSectionView,
@@ -3665,6 +3672,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     int getSectionColorForDecoration() {
+        if (app.exteraless.appearance.M3ListItems.enabled()) {
+            return app.exteraless.appearance.MaterialYouColors.surfaceContainer(resourcesProvider);
+        }
         return Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
     }
 
@@ -3731,7 +3741,11 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         @Override
         public void onDraw(@NonNull Canvas c, @NonNull RecyclerView parent, @NonNull State state) {
             if (parent instanceof RecyclerListView) {
-                ((RecyclerListView) parent).drawSectionsBackgrounds(c);
+                RecyclerListView list = (RecyclerListView) parent;
+                if (list.bitmapSectionsDrawBackground) {
+                    c.drawColor(list.getSectionsBackgroundColorForDecoration());
+                }
+                list.drawSectionsBackgrounds(c);
             }
         }
 
@@ -3739,6 +3753,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         public void capture(Canvas canvas, RectF position) {
             canvas.save();
             canvas.clipRect(position);
+            if (parent.bitmapSectionsDrawBackground) {
+                canvas.drawColor(parent.getSectionsBackgroundColorForDecoration());
+            }
             parent.drawSectionsBackgrounds(canvas);
             canvas.restore();
         }

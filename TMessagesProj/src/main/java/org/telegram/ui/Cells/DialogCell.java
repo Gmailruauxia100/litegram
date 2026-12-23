@@ -4317,8 +4317,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 float cardAlpha = 1f - rightFragmentOpenedProgress;
                 float left = dp(8);
                 float right = getMeasuredWidth() - dp(8);
-                float top = pinnedAbove ? dp(1) : dp(2);
-                float bottom = getMeasuredHeight() - translateY - (pinnedBelow ? dp(1) : dp(2));
+                float top = pinnedAbove ? dp(1) : dp(4);
+                float bottom = getMeasuredHeight() - translateY - (pinnedBelow ? dp(1) : dp(4));
                 if (right > left && bottom > top) {
                     float topR = dp(pinnedAbove ? 4 : 22);
                     float botR = dp(pinnedBelow ? 4 : 22);
