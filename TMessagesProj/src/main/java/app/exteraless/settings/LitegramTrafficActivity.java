@@ -29,6 +29,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Cells.TextCheckCell;
+import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
@@ -58,6 +59,7 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
     private int tabsRow;
     private int modeRow;
     private int autoRow;
+    private int modeDescRow;
     private int speedRow;
     private int probeRow;
     private int connectionRow;
@@ -99,7 +101,7 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
     protected void updateRows() {
         super.updateRows();
         tabsRow = addRow();
-        modeRow = autoRow = probeRow = reconnectRow = -1;
+        modeRow = autoRow = modeDescRow = probeRow = reconnectRow = -1;
         if (showingSpeed) {
             speedHeader = addRow();
             speedRow = addRow("litegramTrafficSpeed");
@@ -119,6 +121,7 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
         } else {
             modeRow = addRow("litegramTrafficMode");
             autoRow = addRow("litegramTrafficAuto");
+            modeDescRow = addRow("litegramTrafficModeDesc");
         }
     }
 
@@ -197,7 +200,7 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
             listAdapter.notifyItemRangeChanged(probeRow, connectionRow - probeRow + 1);
         } else if (position == autoRow) {
             policy.setAutoEnabled(!policy.isAutoEnabled());
-            listAdapter.notifyItemRangeChanged(modeRow, 2);
+            listAdapter.notifyItemRangeChanged(modeRow, 3);
         } else if (position == modeRow && !policy.isAutoEnabled() && getParentActivity() != null) {
             TrafficPolicy.Mode[] modes = TrafficPolicy.Mode.values();
             CharSequence[] labels = new CharSequence[modes.length];
@@ -215,8 +218,18 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
     @Override
     public void onTrafficModeChanged(TrafficPolicy.Mode mode, boolean automatic) {
         if (listAdapter != null && modeRow >= 0) {
-            listAdapter.notifyItemChanged(modeRow);
+            listAdapter.notifyItemRangeChanged(modeRow, modeDescRow >= 0 ? 3 : 1);
         }
+    }
+
+    private String modeDescription() {
+        int descRes = switch (policy.getMode()) {
+            case FULL -> R.string.LgTrafficModeFullDesc;
+            case ECO -> R.string.LgTrafficModeEcoDesc;
+            case LITE -> R.string.LgTrafficModeLiteDesc;
+            case TEXT -> R.string.LgTrafficModeTextDesc;
+        };
+        return getString(descRes) + "\n" + policy.getStatusHint();
     }
 
     private static String bytes(long value) {
@@ -320,6 +333,8 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
                 TextCell cell = (TextCell) holder.itemView;
                 cell.setTextAndValue(getString(R.string.LitegramTrafficMode), policy.getMode().displayName, true);
                 cell.setEnabled(!policy.isAutoEnabled(), false);
+            } else if (position == modeDescRow) {
+                ((TextInfoPrivacyCell) holder.itemView).setText(modeDescription());
             } else {
                 bindStat((TextSettingsCell) holder.itemView, position);
             }
@@ -421,6 +436,9 @@ public class LitegramTrafficActivity extends BaseNekoSettingsActivity implements
             }
             if (showingSpeed && (position == speedHeader || position == connectionHeader || position == usageHeader || position == diagnosticHeader)) {
                 return TYPE_HEADER;
+            }
+            if (position == modeDescRow) {
+                return TYPE_INFO_PRIVACY;
             }
             return position == autoRow ? TYPE_CHECK : position == modeRow ? TYPE_TEXT : TYPE_SETTINGS;
         }

@@ -480,7 +480,7 @@ public class DownloadController extends BaseController implements NotificationCe
     private static int allowedAutodownloadTypes() {
         return switch (TrafficPolicy.getInstance().getMode()) {
             case FULL -> ~0;
-            case ECO -> ~AUTODOWNLOAD_TYPE_VIDEO;
+            case ECO -> AUTODOWNLOAD_TYPE_PHOTO | AUTODOWNLOAD_TYPE_AUDIO;
             case LITE, TEXT -> 0;
         };
     }

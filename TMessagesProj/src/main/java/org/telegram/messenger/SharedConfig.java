@@ -874,11 +874,11 @@ public class SharedConfig {
     }
 
     public static boolean isAutoplayVideo() {
-        return LiteMode.isEnabled(LiteMode.FLAG_AUTOPLAY_VIDEOS);
+        return LiteMode.isEnabled(LiteMode.FLAG_AUTOPLAY_VIDEOS) && TrafficPolicy.getInstance().mayAutoplayVideo();
     }
 
     public static boolean isAutoplayGifs() {
-        return LiteMode.isEnabled(LiteMode.FLAG_AUTOPLAY_GIFS);
+        return LiteMode.isEnabled(LiteMode.FLAG_AUTOPLAY_GIFS) && TrafficPolicy.getInstance().mayAutoplayGifs();
     }
 
     public static boolean isPassportConfigLoaded() {

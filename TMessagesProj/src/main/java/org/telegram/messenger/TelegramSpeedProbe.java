@@ -19,6 +19,7 @@ public final class TelegramSpeedProbe {
     private static final int MIN_SAMPLE_BYTES = 16 * 1024;
     private static final long REQUEST_TIMEOUT_MS = 8_000;
     private static final long AUTO_INTERVAL_MS = 3 * 60_000;
+    private static final long RECOVERY_INTERVAL_MS = 35_000;
     private static final long MIN_AUTO_INTERVAL_MS = 25_000;
 
     public enum Status { IDLE, RUNNING, READY, WAITING_FOR_TELEGRAM, SENDING_TEXT, NO_SAMPLE, UNAVAILABLE, TIMED_OUT }
@@ -46,6 +47,9 @@ public final class TelegramSpeedProbe {
     public void startManual() {
         NetworkProfiler profiler = NetworkProfiler.getInstance();
         updateRoute(profiler);
+        if (active != null && active.automatic) {
+            cancel(Status.IDLE);
+        }
         if (active == null) {
             start(false, profiler.isConnected(), SystemClock.elapsedRealtime());
         }
@@ -64,6 +68,9 @@ public final class TelegramSpeedProbe {
         }
         wasForeground = foreground;
         long now = SystemClock.elapsedRealtime();
+        if (automatic && TrafficPolicy.getInstance().needsRecoveryProbe()) {
+            nextAutomaticAt = Math.min(nextAutomaticAt, lastStartedAt + RECOVERY_INTERVAL_MS);
+        }
         if (automatic && foreground && block == null && active == null && now >= nextAutomaticAt
                 && now - lastStartedAt >= MIN_AUTO_INTERVAL_MS) {
             start(true, profiler.isConnected(), now);

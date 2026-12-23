@@ -8,7 +8,7 @@ import org.telegram.tgnet.ConnectionsManager;
 
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/** Global traffic preference. Automatic mode uses network observations, not app traffic counters. */
+/** Global traffic preference. Automatic mode uses network observations and confirmed probes. */
 public final class TrafficPolicy {
 
     public enum Mode {
@@ -31,11 +31,11 @@ public final class TrafficPolicy {
     private static final String PREF_AUTO = "litegram_traffic_auto";
     private static final String PREF_MANUAL = "litegram_traffic_manual";
     private static final long RECONNECT_LIMIT_MS = 8_000;
-    private static final long PENDING_TEXT_GUARD_MS = 3_500;
+    private static final long PENDING_TEXT_GUARD_MS = 5_000;
     private static final long PENDING_TEXT_RETRY_INTERVAL_MS = 15_000;
     private static final int PING_TEXT_MS = 2_500;
     private static final long RECONNECT_RECOVERY_MS = 5_000;
-    private static final long PROBE_TIMEOUT_RECOVERY_MS = 30_000;
+    private static final long PROBE_TIMEOUT_RECOVERY_MS = 25_000;
     private static final long BANDWIDTH_VALID_MS = 6 * 60_000;
     private static final long PING_VALID_MS = 60_000;
 
@@ -46,11 +46,11 @@ public final class TrafficPolicy {
     }
 
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
-    private final Signal bandwidth = new Signal(Mode.ECO, BANDWIDTH_VALID_MS);
+    private final Signal bandwidth = new Signal(Mode.FULL, BANDWIDTH_VALID_MS);
     private final Signal ping = new Signal(Mode.FULL, PING_VALID_MS);
     private final TelegramSpeedProbe speedProbe = new TelegramSpeedProbe();
 
-    private volatile Mode current = Mode.ECO;
+    private volatile Mode current = Mode.FULL;
     private final java.util.ArrayDeque<String> diagnostics = new java.util.ArrayDeque<>();
 
     public synchronized void logDiagnostic(String event) {
@@ -61,8 +61,9 @@ public final class TrafficPolicy {
     }
 
     public synchronized String diagnosticReport() {
-        return "Auto=" + auto + " mode=" + current + " thresholds(kbps)=" + thresholdLiteKbps + "/"
-                + thresholdEcoKbps + "/" + thresholdFullKbps + "\n" + android.text.TextUtils.join("\n", diagnostics);
+        return "Auto=" + auto + " mode=" + current + " bw=" + bandwidth.mode + " ping=" + ping.mode
+                + " thresholds(kbps)=" + thresholdLiteKbps + "/" + thresholdEcoKbps + "/" + thresholdFullKbps
+                + "\n" + android.text.TextUtils.join("\n", diagnostics);
     }
 
     private Mode manual = Mode.FULL;
@@ -122,9 +123,11 @@ public final class TrafficPolicy {
         if (generation != observations.generation() || account != UserConfig.selectedAccount) {
             account = UserConfig.selectedAccount;
             generation = observations.generation();
-            logDiagnostic("route=" + generation + " network=" + profiler.getNetworkName());
-            bandwidth.reset();
-            ping.reset();
+            Mode defaultBw = profiler.isMetered() ? Mode.ECO : Mode.FULL;
+            logDiagnostic("route=" + generation + " network=" + profiler.getNetworkName()
+                    + " metered=" + profiler.isMetered() + " default=" + defaultBw);
+            bandwidth.resetTo(defaultBw);
+            ping.resetTo(Mode.FULL);
             lastTransfer = null;
             lastPing = null;
             connectingSince = -1;
@@ -145,14 +148,18 @@ public final class TrafficPolicy {
             double pingMs = lastPing.value();
             logDiagnostic("ping=" + Math.round(pingMs) + " ms");
             if (pingMs >= PING_TEXT_MS) {
-                guardText(now, "telegram-ping " + Math.round(pingMs) + "ms");
-                ping.confirm(Mode.TEXT, now);
+                // Require 2 consecutive severe pings before dropping to TEXT.
+                ping.observe(Mode.TEXT, now);
+                if (ping.mode == Mode.TEXT) {
+                    guardText(now, "telegram-ping " + Math.round(pingMs) + "ms");
+                }
             } else if (pingMs >= (ping.mode == Mode.LITE ? 1_100 : 1_400)) {
                 ping.observe(Mode.LITE, now);
             } else if (pingMs >= (ping.mode == Mode.FULL ? 700 : 500)) {
                 ping.observe(Mode.ECO, now);
             } else {
-                ping.observe(Mode.FULL, now);
+                // Fast ping (<500ms) immediately restores latency signal.
+                ping.confirm(Mode.FULL, now);
             }
         }
         if (profiler.isConnected() && ConnectionsManager.isSelectedAccountConnecting()) {
@@ -201,20 +208,41 @@ public final class TrafficPolicy {
 
     private void observeSpeed(double kbps, boolean probe, long now) {
         Mode measured = bandwidthMode(kbps);
-        logDiagnostic((probe ? "test=" : "transfer=") + Math.round(kbps) + " kbps");
-        if (kbps < thresholdLiteKbps * .5) {
-            bandwidth.confirm(Mode.TEXT, now);
-        } else if (measured == Mode.TEXT && bandwidth.mode != Mode.TEXT && bandwidth.candidate != Mode.TEXT) {
-            bandwidth.confirm(Mode.LITE, now);
-            bandwidth.candidate = Mode.TEXT;
-            if (auto && ping.mode.ordinal() < Mode.LITE.ordinal()) {
-                speedProbe.scheduleConfirmation(now);
+        logDiagnostic((probe ? "test=" : "transfer=") + Math.round(kbps) + " kbps -> " + measured);
+        if (probe) {
+            // A clean, successful probe is authoritative: clear stale guards & ping locks when speed is healthy.
+            if (measured != Mode.TEXT) {
+                textGuardUntil = 0;
+                reconnectGuardUntil = 0;
+                if (ping.mode == Mode.TEXT || (measured == Mode.FULL && ping.mode.ordinal() > Mode.ECO.ordinal())) {
+                    ping.confirm(Mode.FULL, now);
+                }
             }
-        } else if (probe && measured.ordinal() < bandwidth.mode.ordinal()) {
-            bandwidth.confirm(measured, now);
-        } else {
+            if (measured.ordinal() <= bandwidth.mode.ordinal()) {
+                // Fast / equal probe immediately confirms upgrade.
+                bandwidth.confirm(measured, now);
+            } else if (measured == Mode.TEXT && bandwidth.mode.ordinal() < Mode.LITE.ordinal()) {
+                // Never jump directly from FULL/ECO to TEXT on a single slow probe: step to LITE and confirm.
+                bandwidth.confirm(Mode.LITE, now);
+                bandwidth.candidate = Mode.TEXT;
+                if (auto) {
+                    speedProbe.scheduleConfirmation(now);
+                }
+            } else {
+                // Require 2 consecutive slow probes to downgrade.
+                bandwidth.observe(measured, now);
+                if (auto && bandwidth.candidate != null) {
+                    speedProbe.scheduleConfirmation(now);
+                }
+            }
+            return;
+        }
+        // Passive file chunk measurements can be affected by Telegram DC throttling or concurrent downloads.
+        // Allow fast transfers to upgrade, but slow passive chunks only schedule a clean probe instead of forcing TEXT.
+        if (measured.ordinal() < bandwidth.mode.ordinal()) {
             bandwidth.observe(measured, now);
-            if (auto && bandwidth.candidate != null && measured != Mode.TEXT && ping.mode.ordinal() < Mode.LITE.ordinal()) {
+        } else if (measured.ordinal() > bandwidth.mode.ordinal()) {
+            if (auto) {
                 speedProbe.scheduleConfirmation(now);
             }
         }
@@ -250,19 +278,25 @@ public final class TrafficPolicy {
         return connectionMode.ordinal() > bandwidth.mode.ordinal() ? connectionMode : bandwidth.mode;
     }
 
+    /**
+     * Never permanently suppress automatic probes while in TEXT/LITE — recovery probes are how
+     * Auto mode detects that the network is healthy again! Only pause briefly right after a timeout.
+     */
     public synchronized boolean isAutomaticProbeSuppressed() {
-        return SystemClock.elapsedRealtime() < textGuardUntil
-                || current == Mode.TEXT
-                || ping.mode == Mode.TEXT;
+        long now = SystemClock.elapsedRealtime();
+        return now < textGuardUntil && "telegram-probe-timeout".equals(textReason);
+    }
+
+    public synchronized boolean needsRecoveryProbe() {
+        return auto && (current == Mode.TEXT || current == Mode.LITE);
     }
 
     public synchronized void onPendingTextChanged(int targetAccount) {
-        Mode previous = current;
         if (auto && targetAccount == UserConfig.selectedAccount) {
             account = targetAccount;
             setCurrent(automaticMode(SystemClock.elapsedRealtime(), NetworkProfiler.getInstance().isConnected()));
         }
-        if (current == previous || (current != Mode.TEXT && previous != Mode.TEXT)) {
+        if (UserConfig.getInstance(targetAccount).isClientActivated()) {
             FileLoader.getInstance(targetAccount).recheckLoadingQueues();
         }
     }
@@ -271,16 +305,13 @@ public final class TrafficPolicy {
         if (mode == current) {
             return;
         }
-        Mode previous = current;
         logDiagnostic("mode=" + current + "->" + mode + " auto=" + auto + " bandwidth=" + bandwidth.mode + " latency=" + ping.mode
                 + " reason=" + (!auto ? "manual" : SystemClock.elapsedRealtime() < textGuardUntil ? textReason
                 : SystemClock.elapsedRealtime() < reconnectGuardUntil ? "reconnecting" : "measurements"));
         current = mode;
-        if (mode == Mode.TEXT || previous == Mode.TEXT) {
-            int targetAccount = account >= 0 ? account : UserConfig.selectedAccount;
-            if (UserConfig.getInstance(targetAccount).isClientActivated()) {
-                FileLoader.getInstance(targetAccount).recheckLoadingQueues();
-            }
+        int targetAccount = account >= 0 ? account : UserConfig.selectedAccount;
+        if (targetAccount >= 0 && UserConfig.getInstance(targetAccount).isClientActivated()) {
+            FileLoader.getInstance(targetAccount).recheckLoadingQueues();
         }
         for (Listener listener : listeners) {
             try {
@@ -341,12 +372,55 @@ public final class TrafficPolicy {
         return current == Mode.FULL;
     }
 
+    public boolean mayAutoplayVideo() {
+        return current == Mode.FULL;
+    }
+
+    public boolean mayAutoplayGifs() {
+        return current == Mode.FULL || current == Mode.ECO;
+    }
+
     public boolean maySendTypingAndFetchLinkPreviews() {
-        return current != Mode.TEXT;
+        return current == Mode.FULL || current == Mode.ECO;
+    }
+
+    /** Limits concurrent download slots based on active mode so slow networks stay responsive. */
+    public int maxActiveDownloads(int queueType, int defaultMax) {
+        return switch (current) {
+            case FULL -> defaultMax;
+            case ECO -> Math.min(defaultMax, queueType == FileLoaderPriorityQueue.TYPE_LARGE ? 1 : 2);
+            case LITE, TEXT -> 1;
+        };
+    }
+
+    /** Decides whether a queued download should be paused to protect text & active user requests. */
+    public boolean shouldDeferDownload(int priority, boolean forceRequest, boolean hasPendingText) {
+        if (hasPendingText && !forceRequest && priority < FileLoaderPriorityQueue.PRIORITY_VALUE_MAX) {
+            return true;
+        }
+        return switch (current) {
+            case FULL, ECO -> false;
+            case LITE -> !forceRequest && priority <= FileLoaderPriorityQueue.PRIORITY_VALUE_LOW;
+            case TEXT -> !forceRequest;
+        };
+    }
+
+    public synchronized String getStatusHint() {
+        long now = SystemClock.elapsedRealtime();
+        if (!auto) {
+            return "manual";
+        }
+        if (now < textGuardUntil && !textReason.isEmpty()) {
+            return textReason;
+        }
+        if (now < reconnectGuardUntil) {
+            return "reconnecting";
+        }
+        return "bw=" + bandwidth.mode.displayName + " · ping=" + ping.mode.displayName;
     }
 
     private static final class Signal {
-        final Mode fallback;
+        Mode fallback;
         final long validFor;
         Mode mode;
         Mode candidate;
@@ -358,15 +432,18 @@ public final class TrafficPolicy {
             mode = fallback;
         }
 
-        void reset() {
-            mode = fallback;
+        void resetTo(Mode newFallback) {
+            this.fallback = newFallback;
+            mode = newFallback;
             candidate = null;
             validUntil = 0;
         }
 
         void expire(long now) {
             if (validUntil != 0 && now >= validUntil) {
-                reset();
+                mode = fallback;
+                candidate = null;
+                validUntil = 0;
             }
         }
 
@@ -376,11 +453,12 @@ public final class TrafficPolicy {
             validUntil = now + validFor;
         }
 
+        /** Requires 2 consecutive readings in the same new direction before switching mode. */
         void observe(Mode next, long now) {
             validUntil = now + validFor;
             if (next == mode) {
                 candidate = null;
-            } else if (next.ordinal() > mode.ordinal() || next == candidate) {
+            } else if (next == candidate) {
                 confirm(next, now);
             } else {
                 candidate = next;

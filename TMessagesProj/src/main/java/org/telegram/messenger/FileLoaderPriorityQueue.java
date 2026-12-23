@@ -92,6 +92,7 @@ public class FileLoaderPriorityQueue {
         int lastPriority = 0;
         boolean pauseAllNextOperations = false;
         int max = type == TYPE_LARGE ? MessagesController.getInstance(currentAccount).largeQueueMaxActiveOperations : MessagesController.getInstance(currentAccount).smallQueueMaxActiveOperations;
+        max = TrafficPolicy.getInstance().maxActiveDownloads(type, max);
         tmpListOperations.clear();
         // Until the visible story can be shown, other large downloads wait, as they would share its bandwidth.
         FileLoadOperation visibleStory = null;
@@ -103,7 +104,7 @@ public class FileLoaderPriorityQueue {
                 workerQueue.postRunnable(checkVisibleStoryRunnable, 250);
             }
         }
-        boolean textMode = TrafficPolicy.getInstance().getMode() == TrafficPolicy.Mode.TEXT;
+        TrafficPolicy trafficPolicy = TrafficPolicy.getInstance();
         boolean hasPendingText = SendMessagesHelper.getInstance(currentAccount).hasPendingTextMessages();
         for (int i = 0; i < allOperations.size(); i++) {
             FileLoadOperation prevOperation = i > 0 ? allOperations.get(i - 1) : null;
@@ -125,8 +126,7 @@ public class FileLoaderPriorityQueue {
                     pauseAllNextOperations = true;
                 }
             }
-            boolean deferOperation = (textMode && operation.getPriority() <= PRIORITY_VALUE_LOW)
-                    || (hasPendingText && !operation.isForceRequest() && operation.getPriority() < PRIORITY_VALUE_MAX);
+            boolean deferOperation = trafficPolicy.shouldDeferDownload(operation.getPriority(), operation.isForceRequest(), hasPendingText);
             if (operation.preFinished) {
                 //operation will not use connections
                 //just skip
@@ -134,7 +134,7 @@ public class FileLoaderPriorityQueue {
 //                if (BuildVars.DEBUG_PRIVATE_VERSION)
 //                    FileLog.d("{"+name+"}.checkLoadingOperationInternal: #" + i + " "+operation.getFileName()+" priority="+operation.getPriority()+" isStory="+operation.isStory+" preFinished="+ operation.preFinished+" pauseAllNextOperations=" + pauseAllNextOperations + " max=" + max + " => skip");
                 continue;
-            } else if (!deferOperation && !pauseAllNextOperations && i < max) {
+            } else if (!deferOperation && !pauseAllNextOperations && activeCount < max) {
 //                if (BuildVars.DEBUG_PRIVATE_VERSION)
 //                    FileLog.d("{"+name+"}.checkLoadingOperationInternal: #" + i + " " +operation.getFileName()+" priority="+operation.getPriority()+" isStory="+operation.isStory+" preFinished="+ operation.preFinished+" pauseAllNextOperations=" + pauseAllNextOperations + " max=" + max + " => start");
                 tmpListOperations.add(operation);

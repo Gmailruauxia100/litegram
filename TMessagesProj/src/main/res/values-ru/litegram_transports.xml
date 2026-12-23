@@ -93,4 +93,8 @@
     <string name="LgMaterialAccentAmber">Янтарный</string>
     <string name="LgMaterialAccentRose">Розовый</string>
     <string name="LgMaterialAccentCustomHex">Свой HEX-цвет…</string>
+    <string name="LgTrafficModeFullDesc">Full: без ограничений — обычная автозагрузка, автоплей и предзагрузка медиа.</string>
+    <string name="LgTrafficModeEcoDesc">Eco: автозагрузка только фото и голосовых, без автоплея видео и префетча, до 2 загрузок.</string>
+    <string name="LgTrafficModeLiteDesc">Lite: загрузка медиа только по нажатию, без автоплея и превью ссылок, 1 загрузка за раз.</string>
+    <string name="LgTrafficModeTextDesc">Text: приоритет тексту, все фоновые загрузки остановлены (качается только то, на что нажали).</string>
 </resources>

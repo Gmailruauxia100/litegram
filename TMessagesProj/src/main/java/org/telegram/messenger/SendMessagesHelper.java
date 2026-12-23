@@ -7770,13 +7770,34 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
     }
 
+    private static final long PENDING_TEXT_STALE_MS = 60_000L;
+
+    private void pruneStalePendingText(long now) {
+        if (pendingTextMessages.isEmpty()) {
+            return;
+        }
+        boolean removed = false;
+        for (java.util.Iterator<java.util.Map.Entry<Integer, Long>> it = pendingTextMessages.entrySet().iterator(); it.hasNext(); ) {
+            java.util.Map.Entry<Integer, Long> entry = it.next();
+            if (now - entry.getValue() > PENDING_TEXT_STALE_MS) {
+                it.remove();
+                removed = true;
+            }
+        }
+        if (removed) {
+            TrafficPolicy.getInstance().onPendingTextChanged(currentAccount);
+        }
+    }
+
     public long oldestPendingTextAge(long now) {
+        pruneStalePendingText(now);
         long oldest = now;
         for (long started : pendingTextMessages.values()) oldest = Math.min(oldest, started);
         return now - oldest;
     }
 
     public boolean hasPendingTextMessages() {
+        pruneStalePendingText(SystemClock.elapsedRealtime());
         return !pendingTextMessages.isEmpty();
     }
 
@@ -8321,6 +8342,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
         newMsgObj.reqId = getConnectionsManager().sendRequest(req, (response, error) -> {
             if (trackText) {
+                if (pendingTextMessages.remove(newMsgObj.id) != null) {
+                    TrafficPolicy.getInstance().onPendingTextChanged(currentAccount);
+                }
                 String outcome = error != null ? "rpc-error-" + error.code : response != null ? "server-response" : "empty-response";
                 TrafficPolicy.getInstance().logDiagnostic("text-request=" + outcome + " elapsed_ms=" + (SystemClock.elapsedRealtime() - startedAt));
             }
