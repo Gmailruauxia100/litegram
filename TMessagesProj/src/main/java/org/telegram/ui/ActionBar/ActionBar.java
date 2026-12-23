@@ -103,6 +103,28 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
     }
 
+    private Paint m3HeaderPillPaint;
+    private Paint m3HeaderPillStrokePaint;
+    private final android.graphics.RectF m3HeaderPillRect = new android.graphics.RectF();
+
+    private void drawMaterial3HeaderPill(Canvas canvas, float left, float top, float right, float bottom, int alpha) {
+        if (alpha <= 0 || right <= left || bottom <= top) return;
+        if (m3HeaderPillPaint == null) {
+            m3HeaderPillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            m3HeaderPillStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            m3HeaderPillStrokePaint.setStyle(Paint.Style.STROKE);
+            m3HeaderPillStrokePaint.setStrokeWidth(AndroidUtilities.dpf2(0.8f));
+        }
+        int surface = app.exteraless.appearance.MaterialYouColors.surfaceContainer(resourcesProvider);
+        int onSurface = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+        m3HeaderPillPaint.setColor(ColorUtils.setAlphaComponent(surface, Math.round(alpha * 0.94f)));
+        m3HeaderPillStrokePaint.setColor(ColorUtils.setAlphaComponent(onSurface, Math.round(alpha * 0.08f)));
+        float r = Math.min(right - left, bottom - top) / 2f;
+        m3HeaderPillRect.set(left, top, right, bottom);
+        canvas.drawRoundRect(m3HeaderPillRect, r, r, m3HeaderPillPaint);
+        canvas.drawRoundRect(m3HeaderPillRect, r, r, m3HeaderPillStrokePaint);
+    }
+
     private BlurredBackgroundDrawable glassDrawable;
     private boolean drawGlassMiddlePill = true;
     private BlurredBackgroundDrawable glassDrawableBack;
@@ -2753,9 +2775,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
             }
         }
+        final boolean m3HeaderPills = app.exteraless.appearance.ChatHeaderUiHelper.isMaterial3ChatHeaderStyle();
         if (glassDrawableBack != null && hasBackButton) {
             glassDrawableBack.setBounds(0, t, s + p * 2, b);
-            glassDrawableBack.draw(canvas);
+            if (m3HeaderPills) {
+                drawMaterial3HeaderPill(canvas, p, t + p, s + p, b - p, 255);
+            } else {
+                glassDrawableBack.draw(canvas);
+            }
         }
         if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !isMenuPillInOverlay()) {
             int menuLeft = getWidth() - Math.max(s, menuWidth) - p * 2;
@@ -2789,8 +2816,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
             }
             glassDrawableMenu.setBounds(menuLeft, menuTop, menuRight, menuBottom);
-            glassDrawableMenu.setAlpha(hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue()));
-            glassDrawableMenu.draw(canvas);
+            int menuAlpha = hasForcedMenuWidth ? 255 : (int) (255 * animatorHasMenuItems.getFloatValue());
+            glassDrawableMenu.setAlpha(menuAlpha);
+            if (m3HeaderPills) {
+                drawMaterial3HeaderPill(canvas, menuLeft + p, menuTop + p, menuRight - p, menuBottom - p, menuAlpha);
+            } else {
+                glassDrawableMenu.draw(canvas);
+            }
         }
 
         if (blurredBackground && actionBarColor != Color.TRANSPARENT) {

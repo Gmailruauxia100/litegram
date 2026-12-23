@@ -3829,11 +3829,13 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (child instanceof JoinToSendSettingsView) {
             bottomMargin = ((JoinToSendSettingsView) child).getBottomInfoMargin();
         }
+        float gapTop = (app.exteraless.appearance.M3ListItems.enabled() && hasSegmentedSectionNeighbor(child, -1)) ? dp(1) : 0;
+        float gapBottom = (app.exteraless.appearance.M3ListItems.enabled() && hasSegmentedSectionNeighbor(child, 1)) ? dp(1) : 0;
         rect.set(
             child.getX(),
-            Math.max(sectionsEdgeTop(), top(child)),
+            Math.max(sectionsEdgeTop(), top(child) + gapTop),
             child.getX() + child.getWidth(),
-            Math.min(sectionsEdgeBottom(), bottom(child) - bottomMargin)
+            Math.min(sectionsEdgeBottom(), bottom(child) - bottomMargin - gapBottom)
         );
         return rect.bottom >= rect.top;
     }
@@ -4041,20 +4043,33 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private final static float[] radii = new float[8];
     public static void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha, Theme.ResourcesProvider resourcesProvider) {
         sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
-        int color = app.exteraless.appearance.M3ListItems.enabled() && (topRadius > 0 || bottomRadius > 0)
+        boolean m3Card = app.exteraless.appearance.M3ListItems.enabled() && (topRadius > 0 || bottomRadius > 0);
+        int color = m3Card
                 ? app.exteraless.appearance.MaterialYouColors.surfaceContainer(resourcesProvider)
                 : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
         sectionBackgroundPaint.setColor(multAlpha(color, alpha));
+        if (m3Card) {
+            int onSurface = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+            sectionBackgroundStrokePaint.setStyle(Paint.Style.STROKE);
+            sectionBackgroundStrokePaint.setStrokeWidth(AndroidUtilities.dpf2(0.67f));
+            sectionBackgroundStrokePaint.setColor(multAlpha(onSurface, 0.06f * alpha));
+        }
         if (topRadius <= 0 && bottomRadius <= 0) {
             canvas.drawRect(rect, sectionBackgroundPaint);
         } else if (topRadius == bottomRadius) {
             canvas.drawRoundRect(rect, topRadius, topRadius, sectionBackgroundPaint);
+            if (m3Card) {
+                canvas.drawRoundRect(rect, topRadius, topRadius, sectionBackgroundStrokePaint);
+            }
         } else {
             sectionBackgroundPath.rewind();
             radii[0] = radii[1] = radii[2] = radii[3] = topRadius;
             radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
             sectionBackgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
             canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);
+            if (m3Card) {
+                canvas.drawPath(sectionBackgroundPath, sectionBackgroundStrokePaint);
+            }
         }
     }
     public void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {

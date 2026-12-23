@@ -419,6 +419,9 @@ public final class MaterialYouColors {
     }
 
     public static int primaryContainer(Theme.ResourcesProvider provider) {
+        if (hasAccentOverride()) {
+            return ColorUtils.blendARGB(surfaceContainer(provider), resolveAccentColor(true, false), 0.36f);
+        }
         return role("primary_container_light", "primary_container_dark", tintSurface(provider, 0.21f), provider);
     }
 
@@ -428,6 +431,9 @@ public final class MaterialYouColors {
     }
 
     public static int secondaryContainer(Theme.ResourcesProvider provider) {
+        if (hasAccentOverride()) {
+            return ColorUtils.blendARGB(surfaceContainer(provider), resolveAccentColor(true, false), 0.28f);
+        }
         return role("secondary_container_light", "secondary_container_dark", tintSurface(provider, 0.16f), provider);
     }
 

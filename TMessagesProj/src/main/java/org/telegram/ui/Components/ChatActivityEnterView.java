@@ -3884,12 +3884,19 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         FrameLayout frameLayout = messageEditTextContainer = new FrameLayout(context) {
             private final Paint googlePillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint googlePillStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final RectF googlePillRect = new RectF();
+            {
+                googlePillStrokePaint.setStyle(Paint.Style.STROKE);
+                googlePillStrokePaint.setStrokeWidth(AndroidUtilities.dpf2(0.67f));
+            }
 
             @Override
             protected void dispatchDraw(@NonNull Canvas canvas) {
                 if (parentFragment != null && parentFragment.usesMaterialYouComposer()) {
                     googlePillPaint.setColor(MaterialYouColors.chatInputContainer(resourcesProvider));
+                    googlePillStrokePaint.setColor(ColorUtils.setAlphaComponent(
+                            Theme.getColor(Theme.key_chat_messagePanelText, resourcesProvider), 18));
                     float left;
                     if (emojiButton != null && emojiButton.getVisibility() == VISIBLE && emojiButtonAlpha > 0.05f) {
                         left = Math.max(dp(48), emojiButton.getRight() + dp(4));
@@ -3899,6 +3906,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     googlePillRect.set(left, dp(2), getWidth() - dp(4), getHeight() - dp(2));
                     float r = dp(16);
                     canvas.drawRoundRect(googlePillRect, r, r, googlePillPaint);
+                    canvas.drawRoundRect(googlePillRect, r, r, googlePillStrokePaint);
                 }
                 super.dispatchDraw(canvas);
             }

@@ -268,6 +268,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     };
 
     private Path thumbPath;
+    private final Path m3PinnedPath = new Path();
+    private final float[] m3PinnedRadii = new float[8];
+    private final Paint m3PinnedStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private SpoilerEffect thumbSpoiler;
     private boolean drawForwardIcon, drawGiftIcon;
     private boolean visibleOnScreen = true;
@@ -4277,6 +4280,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             canvas.drawRoundRect(rect, cornersRadius, cornersRadius, Theme.dialogs_tabletSeletedPaint);
         }
 
+        boolean m3PinnedCardDrawn = false;
         canvas.save();
         canvas.translate(0, -rightFragmentOffset * rightFragmentOpenedProgress);
         if (currentDialogFolderId != 0 && (!SharedConfig.archiveHidden || archiveBackgroundProgress != 0)) {
@@ -4284,9 +4288,56 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             Theme.dialogs_pinnedPaint.setAlpha((int) (Theme.dialogs_pinnedPaint.getAlpha() * (1f - rightFragmentOpenedProgress)));
             // canvas.drawRect(-xOffset, 0, getMeasuredWidth(), getMeasuredHeight() - translateY, Theme.dialogs_pinnedPaint);
         } else if (getIsPinned() || drawPinBackground) {
-            Theme.dialogs_pinnedPaint.setColor(Theme.getColor(Theme.key_chats_pinnedOverlay, resourcesProvider));
-            Theme.dialogs_pinnedPaint.setAlpha((int) (Theme.dialogs_pinnedPaint.getAlpha() * (1f - rightFragmentOpenedProgress)));
-            //canvas.drawRect(-xOffset, 0, getMeasuredWidth(), getMeasuredHeight() - translateY, Theme.dialogs_pinnedPaint);
+            if (app.exteraless.appearance.M3ListItems.enabled() && rightFragmentOpenedProgress < 1f) {
+                boolean pinnedAbove = false;
+                boolean pinnedBelow = false;
+                if (getParent() instanceof androidx.recyclerview.widget.RecyclerView) {
+                    androidx.recyclerview.widget.RecyclerView rv = (androidx.recyclerview.widget.RecyclerView) getParent();
+                    int pos = rv.getChildAdapterPosition(this);
+                    if (pos != androidx.recyclerview.widget.RecyclerView.NO_POSITION) {
+                        androidx.recyclerview.widget.RecyclerView.ViewHolder prev = rv.findViewHolderForAdapterPosition(pos - 1);
+                        if (prev != null && prev.itemView instanceof DialogCell) {
+                            DialogCell prevCell = (DialogCell) prev.itemView;
+                            pinnedAbove = prevCell.getIsPinned() || prevCell.drawPinBackground;
+                        }
+                        androidx.recyclerview.widget.RecyclerView.ViewHolder next = rv.findViewHolderForAdapterPosition(pos + 1);
+                        if (next != null && next.itemView instanceof DialogCell) {
+                            DialogCell nextCell = (DialogCell) next.itemView;
+                            pinnedBelow = nextCell.getIsPinned() || nextCell.drawPinBackground;
+                        }
+                    }
+                }
+                float cardAlpha = 1f - rightFragmentOpenedProgress;
+                float left = dp(10);
+                float right = getMeasuredWidth() - dp(10);
+                float top = pinnedAbove ? dp(1) : dp(3);
+                float bottom = getMeasuredHeight() - translateY - (pinnedBelow ? dp(1) : dp(3));
+                if (right > left && bottom > top) {
+                    float topR = dp(pinnedAbove ? 5 : 20);
+                    float botR = dp(pinnedBelow ? 5 : 20);
+                    m3PinnedRadii[0] = m3PinnedRadii[1] = topR;
+                    m3PinnedRadii[2] = m3PinnedRadii[3] = topR;
+                    m3PinnedRadii[4] = m3PinnedRadii[5] = botR;
+                    m3PinnedRadii[6] = m3PinnedRadii[7] = botR;
+                    m3PinnedPath.rewind();
+                    rect.set(left, top, right, bottom);
+                    m3PinnedPath.addRoundRect(rect, m3PinnedRadii, Path.Direction.CW);
+                    Theme.dialogs_pinnedPaint.setColor(app.exteraless.appearance.MaterialYouColors.surfaceContainer(resourcesProvider));
+                    Theme.dialogs_pinnedPaint.setAlpha((int) (255 * cardAlpha));
+                    canvas.drawPath(m3PinnedPath, Theme.dialogs_pinnedPaint);
+                    m3PinnedStrokePaint.setStyle(Paint.Style.STROKE);
+                    m3PinnedStrokePaint.setStrokeWidth(dpf2(0.67f));
+                    m3PinnedStrokePaint.setColor(ColorUtils.setAlphaComponent(
+                            Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider),
+                            (int) (16 * cardAlpha)));
+                    canvas.drawPath(m3PinnedPath, m3PinnedStrokePaint);
+                    m3PinnedCardDrawn = true;
+                }
+            } else {
+                Theme.dialogs_pinnedPaint.setColor(Theme.getColor(Theme.key_chats_pinnedOverlay, resourcesProvider));
+                Theme.dialogs_pinnedPaint.setAlpha((int) (Theme.dialogs_pinnedPaint.getAlpha() * (1f - rightFragmentOpenedProgress)));
+                //canvas.drawRect(-xOffset, 0, getMeasuredWidth(), getMeasuredHeight() - translateY, Theme.dialogs_pinnedPaint);
+            }
         }
         canvas.restore();
 
@@ -5072,7 +5123,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             canvas.restore();
         }
 
-        if (useSeparator) {
+        if (useSeparator && !m3PinnedCardDrawn) {
             int left;
             if (fullSeparator || currentDialogFolderId != 0 && archiveHidden && !fullSeparator2 || fullSeparator2 && !archiveHidden) {
                 left = 0;

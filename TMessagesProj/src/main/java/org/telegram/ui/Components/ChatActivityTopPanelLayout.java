@@ -5,6 +5,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
@@ -13,9 +14,13 @@ import android.view.View;
 import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.ColorUtils;
 
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+
+import app.exteraless.appearance.ChatHeaderUiHelper;
+import app.exteraless.appearance.MaterialYouColors;
 
 import me.vkryl.android.animator.ListAnimator;
 
@@ -61,21 +66,25 @@ public class ChatActivityTopPanelLayout extends AnimatedLinearLayout {
 
     private final Path clipPath = new Path();
     private final RectF clipRectF = new RectF();
+    private final Paint m3PillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint m3PillStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private void checkBoundsAndClipping() {
         final float bgHeight = getMetadata().getTotalHeight();
         final float bgAlpha = getMetadata().getTotalVisibility();
+        final boolean m3 = ChatHeaderUiHelper.isMaterial3ChatHeaderStyle();
 
         clipRectF.set(getPaddingLeft(), getPaddingTop(), getMeasuredWidth() - getPaddingRight(), getPaddingTop() + bgHeight);
 
-        final float r = Math.min(dp(18), Math.min(clipRectF.width(), clipRectF.height()) / 2f);
+        final float maxRadius = m3 ? dp(24) : dp(18);
+        final float r = Math.min(maxRadius, Math.min(clipRectF.width(), clipRectF.height()) / 2f);
         clipPath.rewind();
         clipPath.addRoundRect(clipRectF, r, r, Path.Direction.CW);
 
         if (backgroundDrawable != null) {
             backgroundDrawable.setAlpha((int) (bgAlpha * 255));
             backgroundDrawable.setBounds(getPaddingLeft() - dp(7), 0, getMeasuredWidth() - getPaddingRight() + dp(7), getPaddingTop() + getPaddingBottom() + (int) bgHeight);
-            backgroundDrawable.setRadius(Math.min(dp(18), bgHeight / 2));
+            backgroundDrawable.setRadius(Math.min(maxRadius, bgHeight / 2));
         }
     }
 
@@ -84,8 +93,12 @@ public class ChatActivityTopPanelLayout extends AnimatedLinearLayout {
             backgroundDrawable.updateColors();
         }
 
-        final int color = Theme.getColor(Theme.key_windowBackgroundWhite);
-        final int alpha = Color.alpha(color);
+        int surface = MaterialYouColors.surfaceContainer(null);
+        int onSurface = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
+        m3PillPaint.setColor(ColorUtils.setAlphaComponent(surface, 246));
+        m3PillStrokePaint.setStyle(Paint.Style.STROKE);
+        m3PillStrokePaint.setStrokeWidth(dp(1));
+        m3PillStrokePaint.setColor(ColorUtils.setAlphaComponent(onSurface, 20));
 
         invalidate();
     }
@@ -104,9 +117,16 @@ public class ChatActivityTopPanelLayout extends AnimatedLinearLayout {
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
-        if (getMetadata().getTotalVisibility() == 0) return;
+        final float totalVisibility = getMetadata().getTotalVisibility();
+        if (totalVisibility == 0) return;
 
-        if (backgroundDrawable != null) {
+        if (ChatHeaderUiHelper.isMaterial3ChatHeaderStyle()) {
+            final float r = Math.min(dp(24), Math.min(clipRectF.width(), clipRectF.height()) / 2f);
+            m3PillPaint.setAlpha((int) (246 * totalVisibility));
+            m3PillStrokePaint.setAlpha((int) (20 * totalVisibility));
+            canvas.drawRoundRect(clipRectF, r, r, m3PillPaint);
+            canvas.drawRoundRect(clipRectF, r, r, m3PillStrokePaint);
+        } else if (backgroundDrawable != null) {
             backgroundDrawable.draw(canvas);
         }
 
