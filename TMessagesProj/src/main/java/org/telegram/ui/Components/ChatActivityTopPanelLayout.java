@@ -67,7 +67,6 @@ public class ChatActivityTopPanelLayout extends AnimatedLinearLayout {
     private final Path clipPath = new Path();
     private final RectF clipRectF = new RectF();
     private final Paint m3PillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint m3PillStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private void checkBoundsAndClipping() {
         final float bgHeight = getMetadata().getTotalHeight();
@@ -94,11 +93,7 @@ public class ChatActivityTopPanelLayout extends AnimatedLinearLayout {
         }
 
         int surface = MaterialYouColors.surfaceContainer(null);
-        int onSurface = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
-        m3PillPaint.setColor(ColorUtils.setAlphaComponent(surface, 246));
-        m3PillStrokePaint.setStyle(Paint.Style.STROKE);
-        m3PillStrokePaint.setStrokeWidth(dp(1));
-        m3PillStrokePaint.setColor(ColorUtils.setAlphaComponent(onSurface, 20));
+        m3PillPaint.setColor(ColorUtils.setAlphaComponent(surface, 250));
 
         invalidate();
     }
@@ -122,10 +117,8 @@ public class ChatActivityTopPanelLayout extends AnimatedLinearLayout {
 
         if (ChatHeaderUiHelper.isMaterial3ChatHeaderStyle()) {
             final float r = Math.min(dp(24), Math.min(clipRectF.width(), clipRectF.height()) / 2f);
-            m3PillPaint.setAlpha((int) (246 * totalVisibility));
-            m3PillStrokePaint.setAlpha((int) (20 * totalVisibility));
+            m3PillPaint.setAlpha((int) (250 * totalVisibility));
             canvas.drawRoundRect(clipRectF, r, r, m3PillPaint);
-            canvas.drawRoundRect(clipRectF, r, r, m3PillStrokePaint);
         } else if (backgroundDrawable != null) {
             backgroundDrawable.draw(canvas);
         }

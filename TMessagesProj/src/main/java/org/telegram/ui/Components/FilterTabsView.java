@@ -967,16 +967,14 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
     private final GradientDrawable selectorDrawable;
     private Paint materialYouSelectorPaint;
     private Paint materialYouTrackPaint;
-    private Paint materialYouTrackStrokePaint;
+    private Paint materialYouBackdropPaint;
     private final RectF materialYouTrackRect = new RectF();
     private int materialYouSelectedText;
 
     public void setMaterialYouStyle() {
         materialYouSelectorPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         materialYouTrackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        materialYouTrackStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        materialYouTrackStrokePaint.setStyle(Paint.Style.STROKE);
-        materialYouTrackStrokePaint.setStrokeWidth(dpf2(0.8f));
+        materialYouBackdropPaint = new Paint();
         if (getMeasuredWidth() > 0 && getMeasuredHeight() > 0) {
             updateClipPath(getMeasuredWidth(), getMeasuredHeight());
         }
@@ -1881,7 +1879,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
             int centerY = listView.getTop() + listView.getMeasuredHeight() / 2;
             if (materialYouSelectorPaint != null) {
                 materialYouSelectorPaint.setAlpha((int) (255 * listView.getAlpha()));
-                canvas.drawRoundRect(left, centerY - dp(15), right, centerY + dp(15), dp(15), dp(15), materialYouSelectorPaint);
+                canvas.drawRoundRect(left, centerY - dp(16), right, centerY + dp(16), dp(16), dp(16), materialYouSelectorPaint);
             } else {
                 float radius = AndroidUtilities.dpf2(com.exteragram.messenger.ExteraConfig.getPillRadius(14));
                 selectorDrawable.setCornerRadius(radius);
@@ -1898,10 +1896,15 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
     private void updateClipPath(int w, int h) {
         clipPath.rewind();
-        float r = materialYouSelectorPaint != null
-                ? dp(18)
-                : AndroidUtilities.dpf2(com.exteragram.messenger.ExteraConfig.getPillRadius(16));
-        clipPath.addRoundRect(dp(9), dp(9), w - dp(9), h - dp(9), r, r, Path.Direction.CW);
+        if (materialYouSelectorPaint != null) {
+            float insetH = dp(12);
+            float insetV = dp(4);
+            float r = Math.min(dp(21), Math.max(0, (h - insetV * 2f) / 2f));
+            clipPath.addRoundRect(insetH, insetV, w - insetH, h - insetV, r, r, Path.Direction.CW);
+        } else {
+            float r = AndroidUtilities.dpf2(com.exteragram.messenger.ExteraConfig.getPillRadius(16));
+            clipPath.addRoundRect(dp(9), dp(9), w - dp(9), h - dp(9), r, r, Path.Direction.CW);
+        }
     }
 
     @Override
@@ -1912,18 +1915,17 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        if (materialYouBackdropPaint != null) {
+            canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), materialYouBackdropPaint);
+        }
         canvas.save();
         canvas.clipPath(clipPath);
-        if (materialYouTrackPaint != null && getMeasuredWidth() > dp(18) && getMeasuredHeight() > dp(18)) {
-            float inset = dp(9);
-            float r = dp(18);
-            materialYouTrackRect.set(inset, inset, getMeasuredWidth() - inset, getMeasuredHeight() - inset);
+        if (materialYouTrackPaint != null && getMeasuredWidth() > dp(24) && getMeasuredHeight() > dp(8)) {
+            float insetH = dp(12);
+            float insetV = dp(4);
+            float r = Math.min(dp(21), Math.max(0, (getMeasuredHeight() - insetV * 2f) / 2f));
+            materialYouTrackRect.set(insetH, insetV, getMeasuredWidth() - insetH, getMeasuredHeight() - insetV);
             canvas.drawRoundRect(materialYouTrackRect, r, r, materialYouTrackPaint);
-            if (materialYouTrackStrokePaint != null) {
-                float strokeInset = dpf2(0.4f);
-                materialYouTrackRect.inset(strokeInset, strokeInset);
-                canvas.drawRoundRect(materialYouTrackRect, r, r, materialYouTrackStrokePaint);
-            }
         }
         super.dispatchDraw(canvas);
         if (unreadOnlyBannerProgress > 0 && unreadOnlyBanner != null) {
@@ -1940,13 +1942,13 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
         if (materialYouSelectorPaint != null) {
             materialYouSelectorPaint.setColor(MaterialYouColors.secondaryContainer(resourcesProvider));
             materialYouSelectedText = MaterialYouColors.onSecondaryContainer(resourcesProvider);
+            if (materialYouBackdropPaint != null) {
+                materialYouBackdropPaint.setColor(ColorUtils.setAlphaComponent(
+                        Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), 255));
+            }
             if (materialYouTrackPaint != null) {
                 materialYouTrackPaint.setColor(ColorUtils.setAlphaComponent(
-                        MaterialYouColors.surfaceContainer(resourcesProvider), 246));
-            }
-            if (materialYouTrackStrokePaint != null) {
-                materialYouTrackStrokePaint.setColor(ColorUtils.setAlphaComponent(
-                        Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 18));
+                        MaterialYouColors.surfaceContainer(resourcesProvider), 255));
             }
             listView.invalidateViews();
         }

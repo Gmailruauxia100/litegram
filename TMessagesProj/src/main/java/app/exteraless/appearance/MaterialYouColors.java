@@ -386,35 +386,32 @@ public final class MaterialYouColors {
 
     public static int surfaceContainer(Theme.ResourcesProvider provider) {
         if (isCurrentThemeAmoled()) {
-            return 0xFF1A1B22;
+            return 0xFF151821;
         }
         int surface = Theme.getColor(Theme.key_windowBackgroundWhite, provider);
         int fallback = ColorUtils.calculateLuminance(surface) < 0.25
-                ? ColorUtils.blendARGB(ColorUtils.setAlphaComponent(surface, 255), 0xFF3A424D, 0.35f)
+                ? ColorUtils.blendARGB(ColorUtils.setAlphaComponent(surface, 255), 0xFF2B3042, 0.42f)
                 : tintSurface(provider, 0.06f);
         return role("surface_container_light", "surface_container_high_dark", fallback, provider);
     }
 
     public static int chatInputPanel(Theme.ResourcesProvider provider) {
         if (isCurrentThemeAmoled()) {
-            return 0xFF16161C;
+            return 0xFF000000;
         }
-        int panel = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_messagePanelBackground, provider), 255);
-        int fallback = ColorUtils.calculateLuminance(panel) < 0.25
-                ? ColorUtils.blendARGB(panel, 0xFF3E3F4A, 0.35f)
-                : panel;
-        return role("surface_container_high_light", "surface_container_high_dark", fallback, provider);
+        int panel = ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite, provider), 255);
+        return role("surface_light", "surface_dark", panel, provider);
     }
 
     public static int chatInputContainer(Theme.ResourcesProvider provider) {
         if (isCurrentThemeAmoled()) {
-            return 0xFF0A0A0E;
+            return 0xFF171A24;
         }
         int panel = chatInputPanel(provider);
         int fallback = ColorUtils.calculateLuminance(panel) > 0.4
                 ? ColorUtils.blendARGB(panel, 0xFFFFFFFF, 0.65f)
-                : ColorUtils.blendARGB(panel, 0xFF14141A, 0.45f);
-        return role("surface_container_lowest_light", "surface_container_low_dark",
+                : ColorUtils.blendARGB(panel, 0xFF282D3E, 0.46f);
+        return role("surface_container_lowest_light", "surface_container_high_dark",
                 ColorUtils.setAlphaComponent(fallback, 255), provider);
     }
 
@@ -426,18 +423,24 @@ public final class MaterialYouColors {
     }
 
     public static int onPrimaryContainer(Theme.ResourcesProvider provider) {
+        if (hasAccentOverride()) {
+            return ColorUtils.calculateLuminance(primaryContainer(provider)) < 0.45 ? 0xFFFFFFFF : 0xFF11131A;
+        }
         return role("on_primary_container_light", "on_primary_container_dark",
                 Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, provider), provider);
     }
 
     public static int secondaryContainer(Theme.ResourcesProvider provider) {
         if (hasAccentOverride()) {
-            return ColorUtils.blendARGB(surfaceContainer(provider), resolveAccentColor(true, false), 0.28f);
+            return ColorUtils.blendARGB(surfaceContainer(provider), resolveAccentColor(true, false), 0.30f);
         }
         return role("secondary_container_light", "secondary_container_dark", tintSurface(provider, 0.16f), provider);
     }
 
     public static int onSecondaryContainer(Theme.ResourcesProvider provider) {
+        if (hasAccentOverride()) {
+            return ColorUtils.calculateLuminance(secondaryContainer(provider)) < 0.45 ? 0xFFFFFFFF : 0xFF11131A;
+        }
         return role("on_secondary_container_light", "on_secondary_container_dark",
                 Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, provider), provider);
     }

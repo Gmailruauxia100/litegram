@@ -97,4 +97,13 @@
     <string name="LgTrafficModeEcoDesc">Eco: photos &amp; voice auto-download only, no video autoplay or prefetch, up to 2 parallel downloads.</string>
     <string name="LgTrafficModeLiteDesc">Lite: tap to load media, no autoplay or link previews, 1 active download at a time.</string>
     <string name="LgTrafficModeTextDesc">Text: text messages first, all background downloads paused unless explicitly tapped.</string>
+    <string name="LgTrafficSubtitle">Auto mode, speed test and data saver</string>
+    <string name="LgXraySubtitle">Routing rules, subscriptions and outbounds</string>
+    <string name="LgWsProxySubtitle">Built-in WebSocket transport bridge</string>
+    <string name="LgProxySubtitle">SOCKS5, MTProto and active proxies</string>
+    <string name="LgBannersSubtitle">In-app banners, tone and placement</string>
+    <string name="LgQuantaSubtitle">Confirmations and extra chat tweaks</string>
+    <string name="LgAppearanceSection">Make it yours</string>
+    <string name="LgMaterialAccentSubtitle">System Material You or custom accent</string>
+    <string name="LgAppearanceSubtitle">Theme, cards, avatars and navigation</string>
 </resources>

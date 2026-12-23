@@ -1477,7 +1477,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
             valueView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
-            iconBackground.setDrawBorder(hasBackground && (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark()));
+            iconBackground.setDrawBorder(!app.exteraless.appearance.M3ListItems.enabled()
+                    && hasBackground && (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark()));
         }
         @Override
         public void addColorKeys(HashSet<Integer> colors) {
@@ -1517,7 +1518,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 iconView.setImageResource(icon);
                 applyIconColors(iconView, iconBackground, iconColorTop, iconColorBottom, resourcesProvider);
             }
-            final int iconSize = dp(iconBackground.isCircle() && !mini ? 36 : 28);
+            final int iconSize = dp(iconBackground.isCircle() && !mini ? 40 : 28);
             final ViewGroup.LayoutParams iconParams = iconLayout.getLayoutParams();
             if (iconParams != null && iconParams.width != iconSize) {
                 iconParams.width = iconSize;
@@ -1551,7 +1552,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 iconBackground.setColor(iconColorTop, iconColorBottom);
                 iconView.clearColorFilter();
             }
-            iconBackground.setDrawBorder(dark);
+            iconBackground.setDrawBorder(!m3 && dark);
         }
 
         public void setValue(CharSequence value) {
@@ -1563,7 +1564,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(
                 MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(dp(mini ? 44 : twoLines ? (iconBackground.isCircle() ? 64 : 60) : (iconBackground.isCircle() ? 52 : 50)), MeasureSpec.EXACTLY)
+                MeasureSpec.makeMeasureSpec(dp(mini ? 44 : twoLines ? (iconBackground.isCircle() ? 68 : 60) : (iconBackground.isCircle() ? 56 : 50)), MeasureSpec.EXACTLY)
             );
         }
 

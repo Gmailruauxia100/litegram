@@ -2128,7 +2128,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (topPanelLayout != null) {
                 t += (int) topPanelLayout.getAnimatedHeightWithPadding(lerp((float) dp(14), dp(7), filterTabsVisibility));
             }
-            t -= dp(5 * Math.max(filterTabsVisibility, topPanelsVisibility));
+            if (!usesMaterialYouDialogList()) {
+                t -= dp(5 * Math.max(filterTabsVisibility, topPanelsVisibility));
+            } else if (filterTabsVisibility > 0) {
+                t += dp(4 * filterTabsVisibility);
+            }
             t += miniPlayerTopPadding;
             return t;
         }
@@ -2166,7 +2170,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (topPanelLayout != null) {
                 additionalPadding += (int) topPanelLayout.getAnimatedHeightWithPadding(lerp((float) dp(14), dp(7), filterTabsVisibility));
             }
-            additionalPadding -= dp(5 * Math.max(filterTabsVisibility, topPanelsVisibility));
+            if (!usesMaterialYouDialogList()) {
+                additionalPadding -= dp(5 * Math.max(filterTabsVisibility, topPanelsVisibility));
+            } else if (filterTabsVisibility > 0) {
+                additionalPadding += dp(4 * filterTabsVisibility);
+            }
             t = calculatePaddingTop(filterTabsVisibility);
 
             final int b = calculateListViewPaddingBottom();

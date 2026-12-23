@@ -3829,13 +3829,11 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (child instanceof JoinToSendSettingsView) {
             bottomMargin = ((JoinToSendSettingsView) child).getBottomInfoMargin();
         }
-        float gapTop = (app.exteraless.appearance.M3ListItems.enabled() && hasSegmentedSectionNeighbor(child, -1)) ? dp(1) : 0;
-        float gapBottom = (app.exteraless.appearance.M3ListItems.enabled() && hasSegmentedSectionNeighbor(child, 1)) ? dp(1) : 0;
         rect.set(
             child.getX(),
-            Math.max(sectionsEdgeTop(), top(child) + gapTop),
+            Math.max(sectionsEdgeTop(), top(child)),
             child.getX() + child.getWidth(),
-            Math.min(sectionsEdgeBottom(), bottom(child) - bottomMargin - gapBottom)
+            Math.min(sectionsEdgeBottom(), bottom(child) - bottomMargin)
         );
         return rect.bottom >= rect.top;
     }
@@ -3846,7 +3844,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (!above && !below && isRoundSectionView(child)) {
             return getSingleSectionRadius(rect);
         }
-        return above ? segmentInnerRadius() : sectionRadius;
+        float outerRadius = app.exteraless.appearance.M3ListItems.enabled()
+                ? Math.max(sectionRadius, dp(22))
+                : sectionRadius;
+        return above ? segmentInnerRadius() : outerRadius;
     }
 
     private float getSegmentedSectionBottomRadius(View child, RectF rect) {
@@ -3855,7 +3856,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (!above && !below && isRoundSectionView(child)) {
             return getSingleSectionRadius(rect);
         }
-        return below ? segmentInnerRadius() : sectionRadius;
+        float outerRadius = app.exteraless.appearance.M3ListItems.enabled()
+                ? Math.max(sectionRadius, dp(22))
+                : sectionRadius;
+        return below ? segmentInnerRadius() : outerRadius;
     }
 
     private void drawSegmentedSectionBackground(Canvas canvas, View child) {
@@ -4038,7 +4042,6 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     private final static Paint sectionBackgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final static Paint sectionBackgroundStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final static Path sectionBackgroundPath = new Path();
     private final static float[] radii = new float[8];
     public static void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha, Theme.ResourcesProvider resourcesProvider) {
@@ -4048,28 +4051,16 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                 ? app.exteraless.appearance.MaterialYouColors.surfaceContainer(resourcesProvider)
                 : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
         sectionBackgroundPaint.setColor(multAlpha(color, alpha));
-        if (m3Card) {
-            int onSurface = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
-            sectionBackgroundStrokePaint.setStyle(Paint.Style.STROKE);
-            sectionBackgroundStrokePaint.setStrokeWidth(AndroidUtilities.dpf2(0.67f));
-            sectionBackgroundStrokePaint.setColor(multAlpha(onSurface, 0.06f * alpha));
-        }
         if (topRadius <= 0 && bottomRadius <= 0) {
             canvas.drawRect(rect, sectionBackgroundPaint);
         } else if (topRadius == bottomRadius) {
             canvas.drawRoundRect(rect, topRadius, topRadius, sectionBackgroundPaint);
-            if (m3Card) {
-                canvas.drawRoundRect(rect, topRadius, topRadius, sectionBackgroundStrokePaint);
-            }
         } else {
             sectionBackgroundPath.rewind();
             radii[0] = radii[1] = radii[2] = radii[3] = topRadius;
             radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
             sectionBackgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
             canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);
-            if (m3Card) {
-                canvas.drawPath(sectionBackgroundPath, sectionBackgroundStrokePaint);
-            }
         }
     }
     public void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {

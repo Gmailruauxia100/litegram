@@ -363,7 +363,8 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
 
     public boolean shouldApplyBackground(int viewType) {
         if (!applyBackground) return false;
-        if (listView != null && listView.hasSections() && listView.getSectionsDrawBackground()) {
+        if (listView != null && listView.hasSections()
+                && (listView.getSectionsDrawBackground() || app.exteraless.appearance.M3ListItems.enabled())) {
             return false; // the sections under the cells already have this color: no second full layer
         }
         if (viewType >= UItem.factoryViewTypeStartsWith) {

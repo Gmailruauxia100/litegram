@@ -29,6 +29,7 @@ import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalRecyclerView;
 import org.telegram.ui.ProxyListActivity;
+import org.telegram.ui.SettingsActivity;
 import org.telegram.ui.WsProxySettingsDialog;
 import org.telegram.ui.XrayImportDialog;
 
@@ -142,6 +143,7 @@ public class LitegramSettingsActivity extends BaseFragment {
         });
         list = new UniversalRecyclerView(this, this::fill, this::click, null);
         list.setSections();
+        list.setSectionsDrawBackground(true);
         if (page != Page.HOME) {
             actionBar.setCastShadows(false);
             ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundGray, getResourceProvider());
@@ -209,17 +211,38 @@ public class LitegramSettingsActivity extends BaseFragment {
         if (header != null) items.add(UItem.asCustomShadow(header, LayoutHelper.WRAP_CONTENT));
         items.add(UItem.asHeader(getString(R.string.LgNetworkSection)));
         adapter.whiteSectionStart();
-        items.add(UItem.asButton(TRAFFIC, R.drawable.msg_stats, getString(R.string.LitegramTrafficTitle)));
-        items.add(UItem.asButton(XRAY, getString(R.string.LgXraySettings)));
-        items.add(UItem.asButton(WS_PROXY, getString(R.string.LgWsProxySettings)));
-        items.add(UItem.asButton(PROXY, getString(R.string.ProxySettings)));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                TRAFFIC, 0xFF6FA8FF, 0xFF4F88F0, R.drawable.msg_stats,
+                getString(R.string.LitegramTrafficTitle), getString(R.string.LgTrafficSubtitle)));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                XRAY, 0xFF6FA8FF, 0xFF4F88F0, R.drawable.msg_link2,
+                getString(R.string.LgXraySettings), getString(R.string.LgXraySubtitle)));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                WS_PROXY, 0xFF6FA8FF, 0xFF4F88F0, R.drawable.msg_speed,
+                getString(R.string.LgWsProxySettings), getString(R.string.LgWsProxySubtitle)));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                PROXY, 0xFF6FA8FF, 0xFF4F88F0, R.drawable.settings_data,
+                getString(R.string.ProxySettings), getString(R.string.LgProxySubtitle)));
         adapter.whiteSectionEnd();
         items.add(UItem.asHeader(getString(R.string.OpenExteraChats)));
         adapter.whiteSectionStart();
         items.add(UItem.asCheck(INFINITE_ROUND, getString(R.string.LgInfiniteRoundVideos))
                 .setChecked(infiniteRoundVideos()));
-        items.add(UItem.asButton(NOTIFICATIONS, getString(R.string.LgInAppBanners)));
-        items.add(UItem.asButton(QUANTA, R.drawable.msg_plugins, getString(R.string.LgQuanta)));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                NOTIFICATIONS, 0xFFE86FD8, 0xFFD958C6, R.drawable.settings_sounds,
+                getString(R.string.LgInAppBanners), getString(R.string.LgBannersSubtitle)));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                QUANTA, 0xFFE86FD8, 0xFFD958C6, R.drawable.msg_plugins,
+                getString(R.string.LgQuanta), getString(R.string.LgQuantaSubtitle)));
+        adapter.whiteSectionEnd();
+        items.add(UItem.asHeader(getString(R.string.LgAppearanceSection)));
+        adapter.whiteSectionStart();
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                MATERIAL_ACCENT, 0xFF5CD68D, 0xFF42C075, R.drawable.settings_chat,
+                getString(R.string.LgMaterialAccent), getString(R.string.LgMaterialAccentSubtitle), currentAccentLabel()));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                APPEARANCE, 0xFF5CD68D, 0xFF42C075, R.drawable.filled_profile_settings,
+                getString(R.string.OpenExteraAppearance), getString(R.string.LgAppearanceSubtitle)));
         adapter.whiteSectionEnd();
         ChatsConfig.ensureLoaded();
         items.add(UItem.asHeader(getString(R.string.OEChatsHideReactions)));
@@ -227,8 +250,6 @@ public class LitegramSettingsActivity extends BaseFragment {
         items.add(UItem.asCheck(HIDE_PRIVATE, getString(R.string.OEChatsHideReactionsPrivate)).setChecked(ChatsConfig.hideReactionsInPrivate.Bool()));
         items.add(UItem.asCheck(HIDE_GROUP, getString(R.string.OEChatsHideReactionsGroups)).setChecked(ChatsConfig.hideReactionsInGroups.Bool()));
         items.add(UItem.asCheck(HIDE_CHANNEL, getString(R.string.OEChatsHideReactionsChannels)).setChecked(ChatsConfig.hideReactionsInChannels.Bool()));
-        items.add(UItem.asButton(MATERIAL_ACCENT, getString(R.string.LgMaterialAccent), currentAccentLabel()));
-        items.add(UItem.asButton(APPEARANCE, getString(R.string.OpenExteraAppearance)));
         adapter.whiteSectionEnd();
     }
 

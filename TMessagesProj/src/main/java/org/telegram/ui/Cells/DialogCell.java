@@ -270,7 +270,6 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private Path thumbPath;
     private final Path m3PinnedPath = new Path();
     private final float[] m3PinnedRadii = new float[8];
-    private final Paint m3PinnedStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private SpoilerEffect thumbSpoiler;
     private boolean drawForwardIcon, drawGiftIcon;
     private boolean visibleOnScreen = true;
@@ -778,6 +777,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
         useForceThreeLines = forceThreeLines;
         currentAccount = account;
+        if (app.exteraless.appearance.M3ListItems.enabled()) {
+            avatarStart = 18;
+            messagePaddingStart = 80;
+        }
 
         emojiStatusView = new View(context) {
             @Override
@@ -2417,10 +2420,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             timeWidth = (int) Math.ceil(tp.measureText(timeString));
             timeLayout = new StaticLayout(timeString, tp, timeWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
             timeWidth += dp(getIsPinned() ? 24 : 0);
+            int timeMargin = app.exteraless.appearance.M3ListItems.enabled() ? dp(18) : dp(15);
             if (!LocaleController.isRTL) {
-                timeLeft = getMeasuredWidth() - dp(15) - timeWidth;
+                timeLeft = getMeasuredWidth() - timeMargin - timeWidth;
             } else {
-                timeLeft = dp(15);
+                timeLeft = timeMargin;
             }
         } else {
             timeWidth = 0;
@@ -2640,10 +2644,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             checkDrawTop -= dp(6);
         }
         if (getIsPinned()) {
+            int pinMargin = app.exteraless.appearance.M3ListItems.enabled() ? dp(18) : dp(14);
             if (!LocaleController.isRTL) {
-                pinLeft = getMeasuredWidth() - Theme.dialogs_pinnedDrawable.getIntrinsicWidth() - dp(14);
+                pinLeft = getMeasuredWidth() - Theme.dialogs_pinnedDrawable.getIntrinsicWidth() - pinMargin;
             } else {
-                pinLeft = dp(14);
+                pinLeft = pinMargin;
             }
         }
         if (drawError) {
@@ -2664,10 +2669,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 countLayout = new StaticLayout(countString, Theme.dialogs_countTextPaint2, countWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
                 int w = countWidth + dp(BADGE_GAP);
                 messageWidth -= w;
+                int badgeMargin = dp(app.exteraless.appearance.M3ListItems.enabled() ? BADGE_MARGIN + 4 : BADGE_MARGIN);
                 if (!LocaleController.isRTL) {
-                    countLeft = getMeasuredWidth() - dp(BADGE_MARGIN) - (countWidth + dp(BADGE_TEXT_PADDING * 2));
+                    countLeft = getMeasuredWidth() - badgeMargin - (countWidth + dp(BADGE_TEXT_PADDING * 2));
                 } else {
-                    countLeft = dp(BADGE_MARGIN);
+                    countLeft = badgeMargin;
                     messageLeft += w;
                     typingLeft += w;
                     buttonLeft += w;
@@ -2686,10 +2692,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 }
                 int w = mentionWidth + dp(BADGE_GAP);
                 messageWidth -= w;
+                int mentionMargin = dp(app.exteraless.appearance.M3ListItems.enabled() ? BADGE_MARGIN + 4 : BADGE_MARGIN);
                 if (!LocaleController.isRTL) {
-                    mentionLeft = getMeasuredWidth() - (mentionWidth + dp(BADGE_TEXT_PADDING * 2)) - dp(BADGE_MARGIN) - (countWidth != 0 ? countWidth + dp(BADGE_GAP) : 0);
+                    mentionLeft = getMeasuredWidth() - (mentionWidth + dp(BADGE_TEXT_PADDING * 2)) - mentionMargin - (countWidth != 0 ? countWidth + dp(BADGE_GAP) : 0);
                 } else {
-                    mentionLeft = dp(BADGE_MARGIN) + (countWidth != 0 ? countWidth + dp(BADGE_GAP) : 0);
+                    mentionLeft = mentionMargin + (countWidth != 0 ? countWidth + dp(BADGE_GAP) : 0);
                     messageLeft += w;
                     typingLeft += w;
                     buttonLeft += w;
@@ -4308,13 +4315,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     }
                 }
                 float cardAlpha = 1f - rightFragmentOpenedProgress;
-                float left = dp(10);
-                float right = getMeasuredWidth() - dp(10);
-                float top = pinnedAbove ? dp(1) : dp(3);
-                float bottom = getMeasuredHeight() - translateY - (pinnedBelow ? dp(1) : dp(3));
+                float left = dp(8);
+                float right = getMeasuredWidth() - dp(8);
+                float top = pinnedAbove ? dp(1) : dp(2);
+                float bottom = getMeasuredHeight() - translateY - (pinnedBelow ? dp(1) : dp(2));
                 if (right > left && bottom > top) {
-                    float topR = dp(pinnedAbove ? 5 : 20);
-                    float botR = dp(pinnedBelow ? 5 : 20);
+                    float topR = dp(pinnedAbove ? 4 : 22);
+                    float botR = dp(pinnedBelow ? 4 : 22);
                     m3PinnedRadii[0] = m3PinnedRadii[1] = topR;
                     m3PinnedRadii[2] = m3PinnedRadii[3] = topR;
                     m3PinnedRadii[4] = m3PinnedRadii[5] = botR;
@@ -4325,12 +4332,6 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     Theme.dialogs_pinnedPaint.setColor(app.exteraless.appearance.MaterialYouColors.surfaceContainer(resourcesProvider));
                     Theme.dialogs_pinnedPaint.setAlpha((int) (255 * cardAlpha));
                     canvas.drawPath(m3PinnedPath, Theme.dialogs_pinnedPaint);
-                    m3PinnedStrokePaint.setStyle(Paint.Style.STROKE);
-                    m3PinnedStrokePaint.setStrokeWidth(dpf2(0.67f));
-                    m3PinnedStrokePaint.setColor(ColorUtils.setAlphaComponent(
-                            Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider),
-                            (int) (16 * cardAlpha)));
-                    canvas.drawPath(m3PinnedPath, m3PinnedStrokePaint);
                     m3PinnedCardDrawn = true;
                 }
             } else {

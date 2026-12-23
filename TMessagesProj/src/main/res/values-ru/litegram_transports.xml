@@ -97,4 +97,13 @@
     <string name="LgTrafficModeEcoDesc">Eco: автозагрузка только фото и голосовых, без автоплея видео и префетча, до 2 загрузок.</string>
     <string name="LgTrafficModeLiteDesc">Lite: загрузка медиа только по нажатию, без автоплея и превью ссылок, 1 загрузка за раз.</string>
     <string name="LgTrafficModeTextDesc">Text: приоритет тексту, все фоновые загрузки остановлены (качается только то, на что нажали).</string>
+    <string name="LgTrafficSubtitle">Авторежим, тест скорости и экономия трафика</string>
+    <string name="LgXraySubtitle">Подписки, роутинг и несколько outbounds</string>
+    <string name="LgWsProxySubtitle">Встроенный WebSocket-транспорт</string>
+    <string name="LgProxySubtitle">SOCKS5, MTProto и активные прокси</string>
+    <string name="LgBannersSubtitle">Баннеры, звук и расположение</string>
+    <string name="LgQuantaSubtitle">Подтверждения пересылки и вступления</string>
+    <string name="LgAppearanceSection">Оформление</string>
+    <string name="LgMaterialAccentSubtitle">Системный Material You или свой цвет</string>
+    <string name="LgAppearanceSubtitle">Темы, карточки, аватарки и навигация</string>
 </resources>
